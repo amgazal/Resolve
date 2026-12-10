@@ -1,0 +1,24 @@
+services:
+  worker:
+    networks: [default, pilot]
+    environment:
+      SSL_CERT_FILE: /certs/receiver.pem
+    volumes:
+      - ${PILOT_CERT_DIR}/receiver.pem:/certs/receiver.pem:ro
+  proxy:
+    image: golang:1.27
+    command: ["go","run","/fixture/proxy.go"]
+    volumes:
+      - ${PILOT_RESOLVE_ROOT}/tests/relay:/fixture:ro
+      - ${PILOT_CERT_DIR}:/certs:ro
+    networks:
+      default: {}
+      pilot:
+        ipv4_address: 11.250.199.2
+        aliases: [ticket-receiver.test]
+networks:
+  pilot:
+    internal: true
+    ipam:
+      config:
+        - subnet: 11.250.199.0/29

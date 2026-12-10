@@ -192,3 +192,7 @@ For the current public demo deployment, `npm run test:production` runs the demo 
 Apply missing `20260930000100_requester_refinement.sql` after reviewing migration history. It adds owner/org/in-progress-only metadata corrections, makes confirmed last-answer rewind clear obsolete attempts atomically, and adds public-only last activity to the requester projection. It does not change RLS grants on tables, category/tree/version traversal, Storage access, or existing diagnostic content. No seed was run for the wording changes; the built-in presentation guidance is bundled with the app.
 
 Initial screenshots are normalized locally and uploaded only after the normal escalation RPC returns a ticket. The existing ticket-image function and message RPC remain the only upload/linking path. A later image failure leaves the ticket intact; the tab retains files for retry through My requests. Reload discards staged files, but live tickets and successfully linked images persist. Keep the hosted upload gate disabled until the existing hosted verification and cleanup prerequisites above are satisfied.
+
+## Ticket notifications
+
+Apply the outbox and staff-queue migrations and run the server-side publisher and receiver alongside the existing deployment. See [Relay setup and recovery](RELAY.md).

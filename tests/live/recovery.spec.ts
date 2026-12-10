@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-const local = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8' }));
+const local = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json', ...(process.env.PILOT_BACKEND_DIR ? ['--workdir', process.env.PILOT_BACKEND_DIR] : [])], { encoding: 'utf8' }));
 if (!['localhost', '127.0.0.1'].includes(new URL(local.API_URL).hostname)) throw new Error('Local stack required');
 const db = createClient(local.API_URL, local.SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const org = randomUUID(), category = randomUUID(), tree = randomUUID(), node = randomUUID(), dx = randomUUID();
@@ -256,4 +256,22 @@ test('initial image failure keeps the ticket, metadata failures keep edits, and 
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.locator('.request-detail .col-title')).toHaveCount(0);
   await expect(page.locator('.request-detail')).toContainText('Select a request');
+});
+
+test('Relay ticket acknowledgement appears in the requester conversation', async ({page}) => {
+  test.skip(process.env.RESOLVE_RELAY_PILOT !== '1', 'Requires the isolated two-repository pilot');
+  await page.getByRole('button', {name:'Connection',exact:true}).click();
+  await page.getByRole('button', {name:'Start',exact:true}).click();
+  await page.getByRole('button', {name:'Yes',exact:true}).click();
+  await page.getByRole('button', {name:'Skip ahead and send this to IT'}).click();
+  await page.getByLabel('Note for IT (optional)').fill('Relay pilot request');
+  await page.getByRole('button', {name:'Send to IT',exact:true}).click();
+  await expect(page.getByRole('heading', {name:'On its way.'})).toBeVisible();
+  const ticket=ok(await db.from('tickets').select('id,reference').eq('requester_id',user).eq('user_note','Relay pilot request').single());
+  execFileSync(process.execPath,['--import','tsx','scripts/relay/publisher.ts','--once']);
+  await expect.poll(async()=>ok(await db.from('ticket_messages').select('id').eq('ticket_id',ticket.id).eq('sender_kind','system')).length).toBe(1);
+  await page.reload();
+  await page.getByRole('button',{name:'My requests',exact:true}).click();
+  await page.getByRole('button',{name:new RegExp(ticket.reference)}).click();
+  await expect(page.getByText('Your support request has reached the IT desk.',{exact:false})).toHaveCount(1);
 });

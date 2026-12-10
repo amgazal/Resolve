@@ -1,0 +1,13 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(8);
+select ok(not has_table_privilege('authenticated','private.relay_outbox','INSERT'), 'clients cannot forge events');
+select ok(not has_table_privilege('authenticated','private.relay_outbox','UPDATE'), 'clients cannot acknowledge events');
+select ok(not has_table_privilege('anon','private.relay_receipts','INSERT'), 'anonymous clients cannot forge receipts');
+select ok(not has_function_privilege('authenticated','public.claim_relay_event()','EXECUTE'), 'claim is infrastructure only');
+select ok(not has_function_privilege('authenticated','public.finish_relay_event(uuid,uuid,uuid,text)','EXECUTE'), 'finish is infrastructure only');
+select ok(not has_function_privilege('anon','public.receive_ticket_notification(uuid,uuid)','EXECUTE'), 'no anonymous receipt');
+select ok(not has_function_privilege('authenticated','public.receive_ticket_notification(uuid,uuid)','EXECUTE'), 'browser cannot write notifications');
+select ok(has_function_privilege('service_role','public.claim_relay_event()','EXECUTE'), 'publisher can claim');
+select * from finish();
+rollback;

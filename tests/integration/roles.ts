@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const local = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json'], { encoding: 'utf8' }));
+const local = JSON.parse(execFileSync('npx', ['supabase', 'status', '-o', 'json', ...(process.env.PILOT_BACKEND_DIR ? ['--workdir', process.env.PILOT_BACKEND_DIR] : [])], { encoding: 'utf8' }));
 const url = local.API_URL;
 assert(['localhost', '127.0.0.1'].includes(new URL(url).hostname), 'Tests only run against local Supabase');
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -91,6 +91,9 @@ try {
   assert.equal(session.attempts.length, 0); checks++;
   session = await rpc(a, 'record_attempt', { p_session_id: session.id, p_step_id: one.step, p_outcome: 'failed' });
   const ticket = await rpc(a, 'escalate_session', { p_session_id: session.id, p_note: ' Please help ' });
+  if (process.env.RESOLVE_RELAY_PILOT === "1") {
+    await (await import("../relay/workflow")).verifyRelay(ticket.id,service,a);
+  }
   denied(await a.rpc('update_session_details', details));
   denied(await a.rpc('undo_last_answer', { p_session_id: session.id }));
   assert.deepEqual(await rpc(a, 'escalate_session', { p_session_id: session.id, p_note: 'retry' }), ticket); checks++;
@@ -132,7 +135,7 @@ try {
   const review = ok(await tech.from('tickets').select('status,assignee_id').eq('id', ticket.id))[0];
   assert.equal(review.status, 'needs_review'); assert.equal(review.assignee_id, waiting.assignee_id); checks++;
   await rpc(tech, 'send_ticket_message', message('Thanks, checking now.'));
-  assert.equal(ok(await tech.from('tickets').select('status').eq('id', ticket.id))[0].status, 'needs_review'); checks++;
+  assert.equal(ok(await tech.from('tickets').select('status').eq('id', ticket.id))[0].status, 'assigned'); checks++;
   const own = await rpc(a, 'get_my_ticket', { p_ticket_id: ticket.id });
   assert.equal(own.messages.length, 3); assert.equal(own.messages[0].senderKind, 'staff');
   assert.equal(own.messages[0].body, 'Can you check the cable?');

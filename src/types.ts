@@ -128,7 +128,7 @@ export interface TicketAttachment {
 export interface TicketMessage {
   id: string;
   author: string;
-  senderKind: "requester" | "staff";
+  senderKind: "requester" | "staff" | "system";
   body: string;
   createdAt: string;
 }
