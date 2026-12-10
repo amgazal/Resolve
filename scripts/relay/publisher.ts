@@ -1,27 +1,33 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { RelayClient, SubmissionError, type EventClaim } from "./client";
+import {RelayClient,RelayError} from "@amgazal/relay-sdk";
+import {submitEvent,type EventClaim} from "./client";
+import {monitor} from "./monitor";
 import { database, required } from "./database";
-const db = database();
-const relay = new RelayClient(required("RELAY_URL"), required("RELAY_API_KEY"));
+const db = database("publisher");
+const relay = new RelayClient({baseUrl:required("RELAY_URL"), apiKey:required("RELAY_API_KEY")});
+const metrics=monitor("publisher",async()=>!!(await db`select has_function_privilege(current_user,'relay_infra.claim_relay_event()','EXECUTE') as ok`)[0]?.ok,
+    async()=> (await db`select * from relay_infra.outbox_status()`)[0] ?? {});
 async function publish(): Promise<boolean> {
-    const { data, error } = await db.rpc("claim_relay_event");
-    if (error)
-        throw new Error("claim failed");
-    const event: EventClaim | undefined = data[0];
+    const [event] = await db<EventClaim[]>`select * from relay_infra.claim_relay_event()`;
     if (!event)
         return false;
     let job: string | null = null;
     let failure: "permanent" | "transient" | null = null;
+    const start=performance.now();
     try {
-        job = await relay.submit(event);
+        job = await submitEvent(relay,event);
     }
     catch (err) {
-        failure = err instanceof SubmissionError && !err.transient ? "permanent" : "transient";
+        failure = err instanceof RelayError && err.status !== undefined && err.status < 500 && ![408,429].includes(err.status) ? "permanent" : "transient";
+        metrics.add("submission_failures_total");
     }
-    const ack = await db.rpc("finish_relay_event", { p_event: event.event_id, p_claim: event.claim, p_job: job, p_failure: failure });
-    if (ack.error || !ack.data)
+    metrics.add("submission_seconds_sum",(performance.now()-start)/1000);
+    metrics.add("submission_seconds_count");
+    const [ack] = await db`select relay_infra.finish_relay_event(${event.event_id},${event.claim},${job},${failure}) as ok`;
+    if (!ack?.ok)
         throw new Error("publication acknowledgement failed");
-    console.info(JSON.stringify({ event: event.event_id, result: failure ?? "published", job }));
+    if(job) metrics.add("published_total");
+    console.info(JSON.stringify({ event: event.event_id, ticket: event.payload.ticket_id, result: failure ?? "published", job }));
     return true;
 }
 let stopping = false;
@@ -44,3 +50,6 @@ do {
         await delay(1000);
     }
 } while (!stopping);
+
+metrics.close();
+await db.end();

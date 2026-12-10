@@ -21,7 +21,9 @@
     "test:production": "playwright test -c playwright.production.config.ts"
   },
   "dependencies": {
+    "@amgazal/relay-sdk": "file:vendor/amgazal-relay-sdk-0.1.0.tgz",
     "@supabase/supabase-js": "^2.45.0",
+    "postgres": "^3.4.7",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

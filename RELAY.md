@@ -23,12 +23,12 @@ sequenceDiagram
 
 Apply migrations 20261210000100 and 20261210000200 through the normal Supabase migration process. The first adds a ticket insert trigger and service-only RPCs. Existing tickets receive no retroactive events. The second restores the technician-only predicate on the queue view that the workflow-completion migration omitted. The original ticket access policies and escalation RPC continue to govern browser writes.
 
-Deploy the frontend as before. Run two independent Node processes with the repository's existing tsx runtime. The publisher polls durable database state and supports multiple replicas. The receiver listens on loopback by default. Terminate HTTPS at an ingress for the receiver and expose only POST /events/tickets. Keep both processes, Supabase service credentials, and administrative access outside the browser deployment. The pilot uses the existing service role, which has broad database privileges. Replace it with restricted service identities before a wider rollout. Production packaging must include tsx or compile these scripts during build.
+Deploy the frontend as before. Run two independent Node processes with the repository's existing tsx runtime. The publisher polls durable database state and supports multiple replicas. The receiver listens on loopback by default. Terminate HTTPS at an ingress for the receiver and expose only POST /events/tickets. Keep both processes, Supabase service credentials, and administrative access outside the browser deployment. Each process uses a separate PostgreSQL login belonging to exactly one infrastructure group. Apply migration 20261211000100 before deploying these binaries. Coordinate the switch with stopping the Phase 10 publisher and receiver because the old public RPC names move into relay_infra. Production packaging must include tsx or compile these scripts during build.
 
 | Process | Command | Required server environment |
 |---|---|---|
-| Publisher | `node --import tsx scripts/relay/publisher.ts` | SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RELAY_URL, RELAY_API_KEY |
-| Receiver | `node --import tsx scripts/relay/receiver.ts` | SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RELAY_SIGNING_SECRET. Optional RECEIVER_HOST and RECEIVER_PORT. |
+| Publisher | `node --import tsx scripts/relay/publisher.ts` | RESOLVE_PUBLISHER_DATABASE_URL, RELAY_URL, RELAY_API_KEY |
+| Receiver | `node --import tsx scripts/relay/receiver.ts` | RESOLVE_RECEIVER_DATABASE_URL, RELAY_SIGNING_SECRET. Optional RECEIVER_HOST and RECEIVER_PORT. |
 
 Provision an application with `docker compose exec -T api /relay-admin create Resolve` in Relay. Run `/relay-admin issue APP_UUID` in the API container, store the bearer secret in the publisher's secret store, and retain the displayed key UUID for revocation. To rotate, issue a second key, replace the publisher credential, verify publication, then revoke the old key. Configure worker RELAY_QUEUES to include notifications and RELAY_WEBHOOK_DESTINATIONS with an entry named APP_UUID/ticket-events. Set its URL to the receiver HTTPS endpoint and its secret to the same independently generated 32-byte-or-longer secret held by the receiver. Coordinate signing-key changes by pausing these workers, updating both sides, then resuming. Keep queued jobs during rotation.
 
@@ -64,3 +64,34 @@ The test TLS proxy has an isolated, internal-only Docker subnet (11.250.199.0/29
 2. A permanent publication failure can indicate a revoked credential, an incompatible request, or an idempotency conflict. Inspect publisher category logs and credential status. Resolve the cause first. Requeue a specific failed event with `update private.relay_outbox set state='pending', attempts=0, next_attempt_at=now(), last_error=null where id='EVENT_UUID' and state='failed'`. Keep the event ID and payload unchanged. Investigate a fingerprint conflict before replaying.
 3. For a published event, fetch GET /v1/jobs/JOB_UUID with the Resolve bearer credential. Check the queue, status, attempt count and safe last error. A queued job requires a worker consuming notifications. A dead delivery requires diagnosis before POST /v1/jobs/JOB_UUID/retry. Check the configured alias, URL, TLS trust, public DNS, receiver health and signing key.
 4. A 401 from the receiver indicates signature or timestamp rejection. Compare clocks and the configured secret without logging either the signature or request body. A 422 indicates no matching committed ticket/event. A 503 can indicate a Resolve database failure. Check `private.relay_receipts` by event ID and `ticket_messages` by ticket ID. Repeated successful deliveries reuse the receipt. Do not clear it to force redelivery.
+
+## Service identities, rotation and recovery
+
+The PostgreSQL groups resolve_relay_publisher and resolve_relay_receiver have NOLOGIN and no table privileges. Only the publisher group can claim, finish and read aggregate outbox status. Only the receiver group can apply the receipt operation. The functions run with fixed empty search paths, bind their arguments and reference qualified application objects. The browser-facing PostgREST schema excludes relay_infra. Membership in both groups, database ownership or a service-role API key is unnecessary. Keep recovery SQL with the existing database operator.
+
+Using an operator connection, create a new LOGIN role for each service. For example:
+
+```sql
+create role resolve_publisher_v1 login nosuperuser nocreatedb nocreaterole nobypassrls in role resolve_relay_publisher;
+create role resolve_receiver_v1 login nosuperuser nocreatedb nocreaterole nobypassrls in role resolve_relay_receiver;
+```
+
+Use psql's interactive password command (for example, `\password resolve_publisher_v1`) or a secret-management procedure that keeps credentials out of SQL transcripts. Supply a percent-encoded PostgreSQL connection URL without query parameters, and only the corresponding URL to each service. Direct non-loopback connections require certificate verification. Configure the provider CA in the Node process trust store. The client disables prepared statements and uses at most two connections per process. Direct local PostgreSQL logins were exercised. Hosted Supabase pooler routing for custom roles, TLS trust and administrative role-creation privileges require verification for your project.
+
+Rotate by creating a second login in the same group, switching the process, verifying readiness, then disabling the retired login with ALTER ROLE ... NOLOGIN. Existing sessions survive password changes and NOLOGIN. Terminate sessions for that exact retired username via pg_terminate_backend and remove the login once drained. Recheck grants after platform or schema changes. Browser and service-role credentials grant no direct EXECUTE on these infrastructure functions.
+
+## Retention contract
+
+There is no time-based purge. As long as a ticket exists, retain its outbox event and receipt, including failed and published events. As long as the originating application can retry, retain the Relay job, its application-scoped idempotency key and attempt history. A publisher may claim at most 12 times per recovery cycle, with leases of 30 seconds and backoff capped at 15 minutes, but outage, operator reset, dead-letter recovery, long scheduling delays and manual Relay retries make elapsed time alone insufficient. The five-minute signature window limits an individual signed attempt. A later valid attempt receives a fresh signature.
+
+Explicit business deletion cascades to the Resolve event and receipt. The receiver then rejects that event-ticket pair and cannot recreate its notification. Never repurpose ticket or event UUIDs. Replay after deleting a Relay ledger, restoring mismatched backups or reusing a UUID is outside the recovery contract. Pause producers and workers before a restore, reconcile event UUIDs, Relay job IDs, receipts and ticket messages against a common recovery point, then resume. Never reset all failed or published rows as a recovery shortcut.
+
+Run tests/relay/retention.sql with an operator connection to inspect counts and a bounded 100-row sample. Relay has the corresponding ops/retention.sql. Both use read-only transactions. The eligible set is empty, including during concurrent execution. Storage growth is the cost of retaining replay identity indefinitely. Compact tombstones would need atomic migration of the key, original request fingerprint and business effect identity before enabling deletion.
+
+## Operational signals
+
+The publisher's loopback metrics listener defaults to port 55881 and the receiver's to 55882. Override RESOLVE_METRICS_PORT per process. GET /healthz checks process responsiveness. GET /readyz checks database connectivity and service function privilege; it does not probe Relay or the downstream business effect. GET /metrics emits Prometheus samples. Protect access through the host or a restricted monitoring proxy. One-shot publishers do not start a listener.
+
+Publisher gauges include pending, oldest_seconds (all unpublished states), published, failed, expired and retry_attempts from durable rows. submission_failures_total and submission_seconds_sum/count measure this process's submissions. Receiver counters include processed_total, duplicates_total, signature_rejections_total (includes expired), expired_signatures_total, failures_total and execution_seconds_sum/count. Process counters reset on restart; a metric first appears when observed. Use one publisher snapshot per database for aggregate alerts. Logs correlate ticket and event IDs; publication logs also carry Relay job ID. Look up the job's attempts using the dedicated application credential. No ticket contents are needed for this investigation.
+
+Resolve consumes the unpublished @amgazal/relay-sdk tarball from vendor through its npm lockfile. A clean npm ci uses that artifact. For updates, run npm test and npm pack in Relay's packages/relay-sdk, copy the new versioned tarball into vendor, update the local file dependency with npm install, and rerun the integration pilot. The SDK handles HTTP and errors. Resolve owns retries, immutable event envelopes and all database operations.

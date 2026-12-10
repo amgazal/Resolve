@@ -103,4 +103,4 @@ Before sending, requesters can edit description/device/system through an owner-o
 
 Built-in troubleshooting guidance uses stable diagnosis keys and ordered step positions in `src/data/guidance.ts`, with the selected OS for MFA clock settings. Keep those built-in positions stable when maintaining the catalog. Unknown authored diagnoses retain stored instructions. This presentation layer does not rewrite historical wording or attempt titles; no production seed is needed or appropriate.
 
-The [Relay integration guide](RELAY.md) covers durable ticket acknowledgements, the local two-service pilot and recovery procedures.
+Ticket acknowledgements use a transactional outbox, a server-side Relay SDK and separately authenticated PostgreSQL publisher and receiver roles. The [Relay integration guide](RELAY.md) covers the local two-service pilot, credential rotation, retention, metrics and recovery.

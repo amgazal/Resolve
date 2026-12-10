@@ -92,7 +92,7 @@ try {
   session = await rpc(a, 'record_attempt', { p_session_id: session.id, p_step_id: one.step, p_outcome: 'failed' });
   const ticket = await rpc(a, 'escalate_session', { p_session_id: session.id, p_note: ' Please help ' });
   if (process.env.RESOLVE_RELAY_PILOT === "1") {
-    await (await import("../relay/workflow")).verifyRelay(ticket.id,service,a);
+    await (await import("../relay/workflow")).verifyRelay(ticket.id,a);
   }
   denied(await a.rpc('update_session_details', details));
   denied(await a.rpc('undo_last_answer', { p_session_id: session.id }));
