@@ -16,6 +16,13 @@ export function database(role: "publisher" | "receiver") {
         !/^[a-zA-Z0-9.-]+$|^\[::1\]$/.test(url.hostname)) {
       throw new Error();
     }
+    if (process.argv.includes("--hosted")) {
+      const expected = required("RESOLVE_DATABASE_HOST");
+      if (local || url.hostname !== expected || process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0" ||
+          (role === "publisher" && new URL(required("RELAY_URL")).protocol !== "https:")) {
+        throw new Error();
+      }
+    }
     // Bind TLS policy and the driver to the same parsed host.
     return postgres({
       host: url.hostname === "[::1]" ? "::1" : url.hostname,

@@ -105,3 +105,33 @@ Prefer direct long-lived connections where routing permits. For IPv4-only hosts 
 Readiness now requires a writable session, schema usage and execution privileges for all functions used by that process. Use an external probe timeout. Monitor job progress separately. Budget two connections per process including overlapping replicas during rotation. SIGTERM closes the receiver listeners and allows active requests to finish before closing the database pool. Give the supervisor time for the request deadline and database shutdown. After a hard kill, retain the receipt and let Relay redeliver.
 
 Run `node --import tsx --test tests/relay/database.test.ts` for offline configuration checks. The Phase 12 local pilot used password-authenticated direct PostgreSQL and a fixture HTTPS webhook. Hosted logins, certificate trust and Supavisor remain unverified. The readiness endpoint is only active for a running service, so include a continuous publisher in staging alongside the one-shot pilot.
+
+## Phase 13 independent staging
+
+Only use new staging resources after approval. Keep all production data, credentials and endpoints out of the rehearsal. Apply this repository's migrations to the separate synthetic Resolve project and provision the restricted logins above. Review grants with each real login, test denials, then deploy the receiver before enabling Relay delivery and starting the publisher. Keep all signing and publishing credentials out of the frontend.
+
+Build and check the images locally from this checkout with Docker running.
+
+```sh
+for service in publisher receiver; do
+  docker build -f Dockerfile.relay --target "$service" -t "resolve-${service}:check" . || exit 1
+done
+python3 tests/relay/images.py
+```
+
+The image test uses isolated PostgreSQL with fixture parent tables. The complete local integration uses the local Supabase setup above. Add `--restore` to the pilot command to restore archived Relay databases and selected Resolve tables in disposable databases. The drill covers mismatched recovery points and deliberate loss of a receipt. It excludes full Auth, Storage and policy restoration. Keep these destructive fixture tests local.
+
+Use separate apps with ops/relay/receiver.toml and ops/relay/publisher.toml, one 512 MB machine each, with the reviewed linux/amd64 image digest for that role. Supply the exact expected DNS name as RESOLVE_DATABASE_HOST and the provider CA as DB_CA_BASE64 for /db-ca.pem. Verify CA and hostname rejection before serving traffic. Each process receives only its own URL and service secrets.
+
+| App | Private values | Ingress |
+|---|---|---|
+| Receiver | RESOLVE_RECEIVER_DATABASE_URL and RELAY_SIGNING_SECRET matching the scoped worker alias | Public HTTPS /events/tickets to 55880 only |
+| Continuous publisher | RESOLVE_PUBLISHER_DATABASE_URL, HTTPS RELAY_URL and dedicated RELAY_API_KEY | None |
+
+The images set --hosted. The metrics listeners then bind on :: inside the machine. Restrict 55881 and 55882 to private monitoring and readiness probes. Never publish the ports. Confirm the receiver can start before workers send traffic and that a publisher restart reclaims expired outbox leases.
+
+### Authorized browser acceptance
+
+Deploy the frontend with only the new Resolve project's public client settings, disable automatic deployment and verify its project ID. Seed a synthetic end_user and the Connection fixture from tests/live/recovery.spec.ts with Laptop, macOS and a Yes answer leading to diagnosis. Install the locked dependencies and Playwright Chromium on the test host. Set STAGING_UI_ORIGIN to the exact HTTPS origin containing staging, APPROVED_STAGING_ORIGIN to the independently approved same origin and STAGING_SUPABASE_ORIGIN to the new HTTPS project origin. Inject STAGING_EMAIL and STAGING_PASSWORD privately. Run `node --import tsx tests/relay/staging.ts`. The check limits browser requests to those origins and submits a real synthetic ticket. An interrupted run may have committed a ticket. Reconcile before repeating.
+
+Correlate the displayed reference with ticket ID, event UUID, published job ID, attempts, receipt and exactly one acknowledgement in My requests. Repeat on fresh synthetic tickets through an approved staging proxy that discards one successful receiver response after commit. Restart only the staging receiver before retry. Restore the normal endpoint, check the same event has multiple attempts and one receipt and message after drain, then reload My requests. The browser assertion alone only checks the first visible result. Retire synthetic sessions, accounts and credentials after evidence collection. Neither hosted scenario has run.

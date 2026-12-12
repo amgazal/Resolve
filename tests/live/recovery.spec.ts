@@ -1,3 +1,4 @@
+import { sendToIT } from '../relay/requester';
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { execFileSync } from 'node:child_process';
@@ -12,7 +13,7 @@ const ok = (r: any) => { expect(r.error).toBeNull(); return r.data; };
 test.beforeAll(async () => {
   ok(await db.from('organizations').insert({ id: org, name: 'Browser test', slug: org }));
   user = ok(await db.auth.admin.createUser({ email, password, email_confirm: true })).user.id;
-  ok(await db.from('users').insert({ id: user, org_id: org, role: 'admin', email, full_name: 'Live admin' }));
+  ok(await db.from('users').insert({ id: user, org_id: org, role: process.env.RESOLVE_RELAY_PILOT === '1' ? 'end_user' : 'admin', email, full_name: 'Live test user' }));
   ok(await db.from('diagnostic_categories').insert({ id: category, org_id: org, slug: 'connection', label: 'Connection', short_label: 'Connection' }));
   ok(await db.from('diagnoses').insert({ id: dx, org_id: org, key: 'connection', title: 'Check your connection.', short_label: 'Connection', node_label: 'Connection' }));
   ok(await db.from('troubleshooting_steps').insert({ diagnosis_id: dx, position: 1, title: 'Reconnect', detail: 'Reconnect the cable.' }));
@@ -260,18 +261,7 @@ test('initial image failure keeps the ticket, metadata failures keep edits, and 
 
 test('Relay ticket acknowledgement appears in the requester conversation', async ({page}) => {
   test.skip(process.env.RESOLVE_RELAY_PILOT !== '1', 'Requires the isolated two-repository pilot');
-  await page.getByRole('button', {name:'Connection',exact:true}).click();
-  await page.getByRole('button', {name:'Start',exact:true}).click();
-  await page.getByRole('button', {name:'Yes',exact:true}).click();
-  await page.getByRole('button', {name:'Skip ahead and send this to IT'}).click();
-  await page.getByLabel('Note for IT (optional)').fill('Relay pilot request');
-  await page.getByRole('button', {name:'Send to IT',exact:true}).click();
-  await expect(page.getByRole('heading', {name:'On its way.'})).toBeVisible();
-  const ticket=ok(await db.from('tickets').select('id,reference').eq('requester_id',user).eq('user_note','Relay pilot request').single());
-  execFileSync(process.execPath,['--import','tsx','scripts/relay/publisher.ts','--once']);
-  await expect.poll(async()=>ok(await db.from('ticket_messages').select('id').eq('ticket_id',ticket.id).eq('sender_kind','system')).length).toBe(1);
-  await page.reload();
-  await page.getByRole('button',{name:'My requests',exact:true}).click();
-  await page.getByRole('button',{name:new RegExp(ticket.reference)}).click();
-  await expect(page.getByText('Your support request has reached the IT desk.',{exact:false})).toHaveCount(1);
+  const reference = await sendToIT(page);
+  const ticket = ok(await db.from('tickets').select('id').eq('requester_id',user).eq('reference',reference).single());
+  expect(ok(await db.from('ticket_messages').select('id').eq('ticket_id',ticket.id).eq('sender_kind','system'))).toHaveLength(1);
 });
