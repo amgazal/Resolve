@@ -5,7 +5,12 @@ import {monitor} from "./monitor";
 import { database, required } from "./database";
 const db = database("publisher");
 const relay = new RelayClient({baseUrl:required("RELAY_URL"), apiKey:required("RELAY_API_KEY")});
-const metrics=monitor("publisher",async()=>!!(await db`select has_function_privilege(current_user,'relay_infra.claim_relay_event()','EXECUTE') as ok`)[0]?.ok,
+const metrics = monitor("publisher", async () => !!(await db`
+    select has_schema_privilege(current_user,'relay_infra','USAGE')
+       and has_function_privilege(current_user,'relay_infra.claim_relay_event()','EXECUTE')
+       and has_function_privilege(current_user,'relay_infra.finish_relay_event(uuid,uuid,uuid,text)','EXECUTE')
+       and has_function_privilege(current_user,'relay_infra.outbox_status()','EXECUTE')
+       and current_setting('transaction_read_only')='off' as ok`)[0]?.ok,
     async()=> (await db`select * from relay_infra.outbox_status()`)[0] ?? {});
 async function publish(): Promise<boolean> {
     const [event] = await db<EventClaim[]>`select * from relay_infra.claim_relay_event()`;

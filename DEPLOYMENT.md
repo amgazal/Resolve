@@ -195,4 +195,4 @@ Initial screenshots are normalized locally and uploaded only after the normal es
 
 ## Ticket notifications
 
-Apply the outbox and staff-queue migrations and run the server-side publisher and receiver alongside the existing deployment. See [Relay setup and recovery](RELAY.md).
+Apply the outbox, staff-queue and restricted service-role migrations through 20261211000100. Provision separate publisher and receiver logins and run the server-side publisher and receiver alongside the existing deployment. See [Relay setup and recovery](RELAY.md).
