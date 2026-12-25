@@ -17,6 +17,8 @@ import { ITDesk } from "@/technician/ITDesk";
 import { TreeEditor } from "@/admin/TreeEditor";
 import { categoryForSuggestion, inferDescription } from "@/api/inference";
 
+import { noteWithCheck, type DeviceCheck } from "@/support/deviceCheck";
+
 import "@/styles/resolve.css";
 
 type Surface = "support" | "desk" | "editor" | "requests";
@@ -71,6 +73,8 @@ export default function App() {
   const [suggestedFields, setSuggestedFields] = useState(new Set<string>());
   const [session, setSession] = useState<SessionState | null>(null);
   const [note, setNote] = useState("");
+  const [check, setCheck] = useState<DeviceCheck | null>(null);
+  const [includeCheck, setIncludeCheck] = useState(true);
   const images = useImageDraft();
   const [sentTicketId, setSentTicketId] = useState<string | null>(null);
   const [imageFailure, setImageFailure] = useState(false);
@@ -253,7 +257,7 @@ export default function App() {
   async function send() {
     if (!session || images.busy) return;
     const result = await run(async () => {
-      const ticket = await api.escalate(session.id, note);
+      const ticket = await api.escalate(session.id, noteWithCheck(note, includeCheck ? check : null));
       // Ticket creation is authoritative and must survive any later image failure.
       let failed = false;
       if (images.images.length) {
@@ -275,7 +279,7 @@ export default function App() {
     storeActiveSession(null);
     images.clear(); setSentTicketId(null); setImageFailure(false);
     setStage("landing"); setDescription(""); setCategoryId(null); setSession(null);
-    setNote(""); setReference(null);
+    setNote(""); setReference(null); setCheck(null); setIncludeCheck(true);
     manualFields.current.clear(); automaticSuggestions.current = { category: "", device: "", os: "" }; setSuggestedFields(new Set());
   }
 
@@ -429,11 +433,13 @@ export default function App() {
                 <Fix
                   session={session} activeIndex={failedSoFar} onMark={mark}
                   onSkip={() => setStage("escalate")} busy={busy}
+                  check={check} onCheck={setCheck}
                 />
               ) : (
                 <Escalate
                   session={session} note={note} setNote={setNote} catalog={catalog} images={images} onSaveDetails={saveDetails} onUndo={undo} onRestart={restart}
                   onSend={send} onBack={() => setStage("fix")} busy={busy}
+                  check={check} includeCheck={includeCheck} setIncludeCheck={setIncludeCheck}
                 />
               )}
             </section>

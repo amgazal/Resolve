@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { QueueStats, SavedRoute, TicketRow } from "@/types";
 import { api } from "@/api";
 import { TicketPanel } from "./TicketPanel";
+import { PatternAlert } from "./PatternAlert";
+import { findPatterns } from "./patterns";
 
 const STATUS_LABEL: Record<string, string> = {
   new: "New", assigned: "Assigned", waiting: "Waiting",
@@ -58,6 +60,8 @@ export function ITDesk({
   </div>;
   if (!tickets || !stats) return <div className="loading" role="status">Loading the queue…</div>;
 
+  const patterns = findPatterns(tickets);
+  const chosen = patterns.find(p => filter === `pattern:${p.label}`);
   const filters = [
     { id: "all", label: "All", rows: tickets },
     { id: "mine", label: "Assigned to me", rows: tickets.filter(t => t.assigneeId === currentUserId) },
@@ -65,7 +69,7 @@ export function ITDesk({
     { id: "needs_review", label: "Needs review", rows: tickets.filter(t => t.status === "needs_review") },
     { id: "waiting", label: "Waiting", rows: tickets.filter(t => t.status === "waiting") },
   ];
-  const ordered = [...(filters.find(f => f.id === filter)?.rows ?? tickets)].sort((a, b) =>
+  const ordered = [...(chosen ? tickets.filter(t => chosen.ids.includes(t.id)) : filters.find(f => f.id === filter)?.rows ?? tickets)].sort((a, b) =>
     Number(a.status === "resolved") - Number(b.status === "resolved") ||
     Number(b.status === "needs_review") - Number(a.status === "needs_review") ||
     (PRIORITY_RANK[a.priority] ?? 3) - (PRIORITY_RANK[b.priority] ?? 3) ||
@@ -95,6 +99,9 @@ export function ITDesk({
         </div>
       </header>
 
+      {patterns.map(p => <PatternAlert key={p.label + p.ids.length} pattern={p} selected={chosen === p}
+        onSelect={() => setFilter(chosen === p ? "all" : `pattern:${p.label}`)} onError={onError}
+        onSent={count => { flash(`Update sent to ${count} people`); void refresh(); }} />)}
       <button className="btn" disabled={loading} onClick={() => void refresh()}>{loading ? "Refreshing…" : "Refresh queue"}</button>
       <div className="row queue-filters" role="group" aria-label="Filter queue">{filters.map(f =>
         <button key={f.id} className="btn" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label} ({f.rows.length})</button>)}</div>

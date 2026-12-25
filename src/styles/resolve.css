@@ -819,3 +819,32 @@ button, input, select, textarea { font: inherit; }
   .rsv .answer-actions { flex-wrap: wrap; }
   .rsv .panel { width: 100%; }
 }
+
+/* ------------------- device check, phone steps, patterns ------------------ */
+.fix-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; margin-top: 26px; align-items: start; }
+.check-title { font-size: 15.5px; font-weight: 500; margin: 0 0 4px; }
+.check .btn, .phone .btn { margin-top: 12px; }
+.rsv .check-lines { margin: 14px 0 0; }
+.check-lines > div { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0 7px 12px; border-left: 3px solid var(--rule); }
+.check-lines > div + div { margin-top: 4px; }
+.check-lines .is-good { border-color: var(--green); }
+.check-lines .is-warn { border-color: var(--clay); }
+.check-lines .is-warn dd { color: var(--clay); font-weight: 500; }
+.check-lines dt { color: var(--ink-2); }
+.check-lines dd { margin: 0; text-align: right; }
+.rsv .check-meaning { margin-top: 12px; padding: 11px 13px; border-radius: 8px; background: var(--green-soft); }
+.include-check { display: flex; gap: 9px; align-items: center; min-height: 40px; }
+.qr { display: block; width: min(100%, 210px); margin: 14px 0 10px; border-radius: 6px; }
+.phone a, .steps-page a { color: var(--green); }
+.rsv .timer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 12px 0 14px; }
+.timer-left { font-family: var(--mono); font-size: 17px; }
+.rsv .steps-page { max-width: 640px; margin-inline: auto; padding-top: 28px; }
+.rsv .steps-page .hint { margin-top: 10px; }
+.rsv .steps-page .steps { display: grid; gap: 12px; margin: 22px 0; }
+.step-tick { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; cursor: pointer; }
+.step-tick input, .include-check input { width: 19px; height: 19px; accent-color: var(--green); }
+.rsv .pattern { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; align-items: center; background: var(--clay-soft); border-left: 4px solid var(--clay); border-radius: 8px; padding: 16px 18px; margin: 16px 0; }
+.pattern-title { font-family: var(--serif); font-size: 20px; font-weight: 500; line-height: 1.25; }
+.pattern-form { grid-column: 1 / -1; display: grid; gap: 8px; justify-items: start; }
+.pattern-form textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); }
+@media (max-width: 700px) { .rsv .pattern { grid-template-columns: 1fr; } }

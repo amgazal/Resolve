@@ -19,6 +19,8 @@ async function noMobileOverflow(page: Page) {
   }
 }
 test.beforeEach(async ({ page }) => {
+  // Keep the run offline: the page works with its fallback fonts.
+  await page.route('https://fonts.googleapis.com/**', (route) => route.fulfill({ contentType: 'text/css', headers: { 'access-control-allow-origin': '*' }, body: '' }));
   page.on('pageerror', (error) => { throw error; });
   page.on('console', (message) => { if (message.type() === 'error') throw new Error(message.text()); });
 });

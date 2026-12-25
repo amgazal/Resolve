@@ -1,18 +1,27 @@
 import type { SessionState } from "@/types";
 import { stepGuidance, stepTitle, authenticationDiagnoses } from "@/data/guidance";
 import { Icon } from "./Icon";
+import { DeviceCheckPanel } from "./DeviceCheck";
+import { PhoneSteps } from "./PhoneSteps";
+import { StepTimer } from "./StepTimer";
+import { waitIn } from "@/support/timer";
+import type { DeviceCheck } from "@/support/deviceCheck";
 
 export function Fix({
-  session, activeIndex, onMark, onSkip, busy,
+  session, activeIndex, onMark, onSkip, busy, check, onCheck,
 }: {
   session: SessionState;
   activeIndex: number;
   onMark: (outcome: "fixed" | "failed") => void;
   onSkip: () => void;
   busy: boolean;
+  check: DeviceCheck | null;
+  onCheck: (check: DeviceCheck) => void;
 }) {
   const dx = session.diagnosis;
   if (!dx) return null;
+  const current = dx.steps[activeIndex];
+  const wait = current ? waitIn(stepGuidance(dx.key, current, session.operatingSystem)) : null;
 
   return (
     <>
@@ -40,6 +49,7 @@ export function Fix({
                   <>
                     <p className="label active-step-label">Current step{session.operatingSystem && session.operatingSystem !== "Not sure" ? ` · ${session.operatingSystem}` : ""}</p>
                     <p className="step-detail">{stepGuidance(dx.key, s, session.operatingSystem)}</p>
+                    {wait ? <StepTimer key={s.id} seconds={wait} /> : null}
                     <div className="step-result">
                       <p className="label">After you&apos;ve tried it</p>
                       <div className="choices">
@@ -60,6 +70,11 @@ export function Fix({
           );
         })}
       </ol>
+
+      <div className="fix-tools">
+        <DeviceCheckPanel check={check} onResult={onCheck} diagnosisKey={dx.key} reportedDevice={session.device} />
+        <PhoneSteps diagnosisKey={dx.key} os={session.operatingSystem} />
+      </div>
 
       <button className="btn btn-plain btn-under" onClick={onSkip} disabled={busy}>
         Skip ahead and send this to IT

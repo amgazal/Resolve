@@ -11,6 +11,10 @@ A requester describes the problem, selects a category, and answers one question 
 ## Key features
 
 - Guided troubleshooting for network, login, software, hardware, printing, and general issues.
+- **Device check.** On the fix screen, Resolve can test the connection, clock and browser of the device in use, and says what the result means for the current problem. A clock that is five minutes off, for example, explains failing sign-in codes. The requester chooses whether to include it in the request.
+- **Steps on your phone.** Some fixes disconnect or restart the device someone is reading them on. A QR code opens the same steps on a phone without signing in. The link holds only the diagnosis and operating system, never the report.
+- **Step timers.** A step that says to wait ("off for five seconds") offers a timer for that wait.
+- **Shared-problem alerts.** When three or more people get the same assessment within three hours, the IT desk groups them, so a technician can look at them together and send everyone one update.
 - A diagnostic trail shared between the requester flow and ticket detail view.
 - My requests with an asynchronous public conversation, separate from internal IT notes. Sending a reply and waiting is atomic; a requester reply returns waiting work to needs review.
 - A technician queue with personal/unassigned/waiting/needs-review filters and a Path Library of reusable question/answer paths and troubleshooting attempts.
@@ -79,6 +83,9 @@ Pull requests run application, browser, database, and authenticated integration 
 
 ## Current limitations
 
+- The device check runs in a browser. It tests whether the device reaches Resolve's own site, not the whole network, and it describes the device in use, which may not be the one with the problem.
+- Shared-problem alerts match on the assessment, so they are a prompt to look, not proof of one cause. They are worked out from the tickets already on screen.
+- The phone page covers the built-in diagnoses. A diagnosis an organization writes itself does not get a code.
 - Path Library entries are references for staff; they never change published questions. Legacy saved entries may lack the richer snapshot.
 - Question trees are versioned, but diagnosis wording and troubleshooting steps are shared definitions. The seed script refuses to reseed an organization with diagnostic history.
 - New Auth accounts remain unprovisioned until a trusted SQL/server process explicitly assigns an organization and role. There is no invitation UI.
