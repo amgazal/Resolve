@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { normalizeImage, type SupportImage } from '@/api/images';
-import { usingLiveBackend } from '@/api';
-export const imagesEnabled = !usingLiveBackend || import.meta.env.VITE_TICKET_IMAGES_ENABLED === 'true';
+import { usingLiveBackend, usingServer } from '@/api';
+export const imagesEnabled = !usingLiveBackend || usingServer || import.meta.env.VITE_TICKET_IMAGES_ENABLED === 'true';
 export type DraftImage = SupportImage & { preview: string };
 export function useImageDraft() {
   const [images, setImages] = useState<DraftImage[]>([]);
@@ -49,7 +49,7 @@ export function ImageDraft({ draft, disabled = false, initial = false, previewsO
     {draft.error ? <p role="alert" className="banner">{draft.error}</p> : null}
     <div className="attachment-list">{(pickerOnly ? [] : draft.images).map((image, i) => <div className="support-image" key={image.preview}>
       <img className="queued-image" src={image.preview} alt={`Preview: ${image.file.name}`} />
-      <span className="hint image-name">{image.file.name} · {Math.ceil(image.file.size / 1024)} KB</span>
+      <span className="hint image-name">{image.file.name}, {Math.ceil(image.file.size / 1024)} KB</span>
       <button className="btn btn-sm" disabled={disabled || draft.busy} onClick={() => draft.remove(i)}>Remove {image.file.name}</button>
     </div>)}</div>
   </div>;

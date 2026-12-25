@@ -11,7 +11,7 @@ import { noteWithCheck, type DeviceCheck } from "@/support/deviceCheck";
  * signing off on a summary about them — it should look like one.
  */
 export function Escalate({
-  session, note, setNote, onSend, onBack, busy, catalog, images, onSaveDetails, onUndo, onRestart,
+  session, note, setNote, onSend, onBack, busy, catalog, images, onSaveDetails, onUndo,
   check, includeCheck, setIncludeCheck,
 }: {
   check: DeviceCheck | null;
@@ -20,7 +20,7 @@ export function Escalate({
   session: SessionState;
   catalog: Catalog; images: ImageDraftState;
   onSaveDetails: (details: { description: string; device: string; operatingSystem: string }) => Promise<boolean>;
-  onUndo: () => void; onRestart: () => void;
+  onUndo: () => void;
   note: string;
   setNote: (v: string) => void;
   onSend: () => void;
@@ -42,8 +42,8 @@ export function Escalate({
   return (
     <>
       <header className="col-head">
-        <p className="label">Step 3 of 3 · Review</p>
-        <h2 className="col-title">Review your request</h2>
+        <p className="label">Step 3 of 3</p>
+        <h1 className="col-title">Review your request</h1>
         <p className="hint">Check the details, then send it to IT.</p>
       </header>
 
@@ -55,11 +55,8 @@ export function Escalate({
         <div className="handoff-head">
           <div>
             <p className="label">Request summary</p>
-            <p className="said">Review your request</p>
           </div>
-          <div className="summary-actions">
-            <button className="btn btn-plain btn-sm" disabled={busy || editing} onClick={onRestart}>Start over</button>
-          </div>
+
         </div>
 
         <div className="handoff-body">
@@ -72,7 +69,7 @@ export function Escalate({
           </section>
 
           <dl className="facts fact-grid">
-            <div className="fact"><dt>Device</dt><dd>{[session.device, session.operatingSystem].filter(Boolean).join(" · ")}</dd></div>
+            <div className="fact"><dt>Device</dt><dd>{[session.device, session.operatingSystem].filter(Boolean).join(", ")}</dd></div>
             <div className="fact"><dt>Category</dt><dd>{session.categoryLabel}</dd></div>
           </dl>
 

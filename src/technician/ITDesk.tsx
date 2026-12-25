@@ -86,8 +86,7 @@ export function ITDesk({
     <div className="desk">
       <header className="desk-head">
         <div>
-          <p className="label">IT desk</p>
-          <h1 className="col-title">Every ticket arrives with the questions already answered.</h1>
+          <h1 className="col-title">IT desk</h1>
         </div>
         <div className="tiles">
           {tiles.map(([k, v]) => (
@@ -102,9 +101,9 @@ export function ITDesk({
       {patterns.map(p => <PatternAlert key={p.label + p.ids.length} pattern={p} selected={chosen === p}
         onSelect={() => setFilter(chosen === p ? "all" : `pattern:${p.label}`)} onError={onError}
         onSent={count => { flash(`Update sent to ${count} people`); void refresh(); }} />)}
-      <button className="btn" disabled={loading} onClick={() => void refresh()}>{loading ? "Refreshing…" : "Refresh queue"}</button>
-      <div className="row queue-filters" role="group" aria-label="Filter queue">{filters.map(f =>
+      <div className="desk-tools"><div className="queue-filters" role="group" aria-label="Filter queue">{filters.map(f =>
         <button key={f.id} className="btn" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label} ({f.rows.length})</button>)}</div>
+      <button className="btn" disabled={loading} onClick={() => void refresh()}>{loading ? "Refreshing…" : "Refresh queue"}</button></div>
       <div className="desk-body">
         <div className="tablecard">
           {ordered.length === 0 ? (
@@ -153,7 +152,7 @@ export function ITDesk({
                     <span className="queue-card-top">
                       <span>
                         <span className="who">{t.requester}</span>
-                        <span className="ref-sm" title={new Date(t.activityAt).toLocaleString()}>{t.reference} · Updated {relativeAge(t.activityAt)} ago</span>
+                        <span className="ref-sm" title={new Date(t.activityAt).toLocaleString()}>{t.reference}, updated {relativeAge(t.activityAt)} ago</span>
                       </span>
                       <span className={`pri pri-${t.priority}`}>{PRIORITY_LABEL[t.priority]}</span>
                     </span>
@@ -177,11 +176,11 @@ export function ITDesk({
             {routes.map((r) => (
               <li key={r.id}>
                 <details><summary className="route-name">{r.name}</summary>
-                  <p>{r.category} · {r.diagnosis}</p>
+                  <p>{r.category}, {r.diagnosis}</p>
                   <ol>{r.path.map((p, i) => <li key={i}>{p.question}<br /><strong>{p.answer}</strong></li>)}</ol>
                   <p className="hlabel">Troubleshooting attempts</p>
-                  {r.attempts.length ? <ul>{r.attempts.map((a, i) => <li key={i}>{a.title} · {a.outcome}</li>)}</ul> : <p className="hint">No attempts recorded.</p>}
-                  <p className="meta">Saved by {r.savedBy} · {new Date(r.savedAt).toLocaleString()}</p>
+                  {r.attempts.length ? <ul>{r.attempts.map((a, i) => <li key={i}>{a.title}: {a.outcome}</li>)}</ul> : <p className="hint">No attempts recorded.</p>}
+                  <p className="meta">Saved by {r.savedBy}, {new Date(r.savedAt).toLocaleString()}</p>
                 </details>
               </li>
             ))}

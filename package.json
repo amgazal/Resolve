@@ -1,7 +1,7 @@
 {
   "name": "resolve",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -18,10 +18,17 @@
     "test:browser:live": "playwright test -c playwright.live.config.ts",
     "test:paths": "playwright test -c playwright.paths.config.ts",
     "cleanup:images": "tsx scripts/cleanup-ticket-images.ts",
-    "test:production": "playwright test -c playwright.production.config.ts"
+    "test:production": "playwright test -c playwright.production.config.ts",
+    "build:server": "esbuild server/index.ts --bundle --platform=node --target=node22 --format=esm --banner:js=\"import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" --outfile=dist-server/index.mjs",
+    "build:self-host": "VITE_BACKEND=server VITE_BASE_PATH=/ vite build && npm run build:server",
+    "start": "node dist-server/index.mjs",
+    "test:server": "node --import tsx --test tests/server/server.test.ts",
+    "test:self-host": "playwright test -c playwright.selfhost.config.ts"
   },
   "dependencies": {
-    "@amgazal/relay-sdk": "file:vendor/amgazal-relay-sdk-0.1.0.tgz",
+    "@amgazal/relay-sdk": "file:vendor/amgazal-relay-sdk-1.0.0.tgz",
+    "@fontsource-variable/overpass": "^5.3.1",
+    "@fontsource-variable/overpass-mono": "^5.3.1",
     "@supabase/supabase-js": "^2.45.0",
     "postgres": "^3.4.7",
     "qrcode-generator": "^2.0.4",
@@ -35,6 +42,7 @@
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
+    "esbuild": "^0.28.2",
     "supabase": "2.117.0",
     "tsx": "^4.16.2",
     "typescript": "^5.5.4",

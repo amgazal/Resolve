@@ -14,6 +14,7 @@
  */
 
 import { AUTH_EXPIRED_EVENT } from "./authEvents";
+import { sentenceFor, UNEXPECTED } from "./errors";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
   Api, AssignableStaff, Catalog, DiagnosisSummary, EditableTree, Profile, QueueStats,
@@ -38,27 +39,13 @@ supabase?.auth.onAuthStateChange((event) => {
 
 const db = () => supabase ?? (() => { throw new Error("Supabase is not configured"); })();
 
-/** Postgres speaks in error codes; people need sentences. */
 function readable(error: { message: string; code?: string } | null): never {
   if (error && ["PGRST301", "PGRST303"].includes(error.code ?? "")) {
     window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
   }
   if (!error) throw new Error("Something went wrong");
-  const map: Record<string, string> = {
-    "42501": "You don't have access to that",
-    "23505": "That already exists",
-    "22023": "That change is not available. Check your input and refresh before trying again.",
-    "23514": "Check the text lengths and answer destinations, then try again.",
-    P0002: "That item is no longer available. Refresh and try again.",
-    PGRST116: "That item is no longer available. Refresh and try again.",
-    PGRST303: "Your session expired. Sign in again.",
-    PGRST301: "Your session expired. Sign in again.",
-  };
   if (import.meta.env.DEV) console.error("Resolve API request failed", { code: error.code, message: error.message });
-  if (error.code === "23514" && error.message === "Text exceeds the allowed length") {
-    throw new Error("One of the fields is too long. Shorten it and try again.");
-  }
-  throw new Error(map[error.code ?? ""] ?? "We couldn't complete that request. Please try again.");
+  throw new Error(sentenceFor(error) ?? UNEXPECTED);
 }
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {

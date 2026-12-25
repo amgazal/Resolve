@@ -15,6 +15,7 @@ export interface Profile {
   fullName: string;
   email: string;
   role: Role | "unprovisioned";
+  organization?: string;
 }
 
 export interface Category {
@@ -238,7 +239,21 @@ export interface DiagnosisSummary {
 
 /* ---------------------------------- api --------------------------------- */
 
+export type PersonStatus = "active" | "invited" | "disabled";
+export interface Person { id: string; fullName: string; email: string; role: Role; status: PersonStatus; lastSeen: string | null }
+
+/** Account management, where Resolve owns the accounts. Hosted projects manage them in Supabase. */
+export interface PeopleApi {
+  getPeople(): Promise<Person[]>;
+  updatePerson(id: string, patch: { role?: Role; disabled?: boolean }): Promise<void>;
+  /** Both return a link that lets the person choose a password. */
+  invitePerson(input: { fullName: string; email: string; role: Role }): Promise<string>;
+  newLink(id: string): Promise<string>;
+  changePassword(current: string, next: string): Promise<void>;
+}
+
 export interface Api {
+  people?: PeopleApi;
   /** Whoever is signed in, or null. Role comes from the database. */
   getProfile(): Promise<Profile | null>;
   signIn(email: string, password: string): Promise<Profile>;

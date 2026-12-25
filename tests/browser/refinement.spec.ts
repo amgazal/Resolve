@@ -6,7 +6,7 @@ async function diagnose(page: Page) {
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   for (const name of ['Yes','Yes','All of them','Nothing changed']) await page.getByRole('button', { name, exact: true }).click();
 }
-async function axe(page: Page) { expect((await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]); }
+async function axe(page: Page) { expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'wcag2aaa']).analyze()).violations).toEqual([]); }
 test.beforeEach(async ({ page }) => { page.on('pageerror', e => { throw e; }); });
 
 test('attachment is deferred until final review and landing stays uncluttered', async ({ page }) => {
@@ -22,7 +22,7 @@ test('attachment is deferred until final review and landing stays uncluttered', 
   await page.getByRole('button', { name: 'Nothing changed', exact: true }).click();
   await page.getByRole('button', { name: 'Skip ahead and send this to IT' }).click();
   await expect(page.getByLabel('Add screenshot or photo')).toHaveCount(1);
-  await expect(page.locator('.handoff')).toContainText('Review your request');
+  await expect(page.locator('.handoff')).toContainText('Request summary');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
@@ -43,7 +43,7 @@ test('initial evidence stays local, review edits persist, and a skipped handoff 
   await page.getByRole('button', { name: 'Save details' }).click();
   await expect(page.getByRole('button', { name: 'Edit issue details', exact: true })).toBeFocused();
   await expect(page.locator('.handoff')).toContainText('Corrected Wi-Fi report');
-  await expect(page.locator('.handoff')).toContainText('Phone · iOS');
+  await expect(page.locator('.handoff')).toContainText('Phone, iOS');
   await page.getByLabel('Note for IT (optional)').fill('The exact error appears in the screenshot.');
   await axe(page);
   await page.getByRole('button', { name: 'Send to IT', exact: true }).click();

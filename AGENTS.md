@@ -4,7 +4,7 @@ Resolve is a guided IT-triage product with three surfaces: end-user support, tec
 
 ## Non-negotiable architecture
 
-- Keep authorization in Postgres/Supabase. Never trust a role, org id, requester id, or diagnostic state supplied by the browser.
+- Keep authorization in Postgres. The self-hosted server (`server/`) runs every request as the signed-in person through `asPerson` and adds no access rules of its own. Never trust a role, org id, requester id, or diagnostic state supplied by the browser.
 - Keep diagnostic traversal server-owned. The client may submit an option id; Postgres verifies it belongs to the current node and returns the next authoritative session state.
 - Keep ticket mutations server-owned too. Status/priority/assignment and internal-note creation go through explicit RPCs; do not reopen broad direct UPDATE/INSERT policies just to make a UI change easier.
 - Keep diagnostic trees versioned. Editing opens a draft; publishing retires the old published tree; existing sessions stay pinned to the version they started with.
@@ -17,7 +17,7 @@ Resolve is a guided IT-triage product with three surfaces: end-user support, tec
 - The user-facing flow should feel like a calm consultation, not an admin dashboard.
 - Ask one useful question at a time. Do not dump troubleshooting trees on the user.
 - Keep the diagnostic trail as the shared artifact between requester and technician.
-- Preserve the current visual system: paper-toned ground, white cards, spruce accent, Newsreader for Resolve's voice, Inter for interface chrome, IBM Plex Mono for data/status labels.
+- Keep the wayfinding look described at the top of `src/styles/resolve.css`. One yellow line runs from the report to the answer. Yellow means "you are here" or "needs you" and is never decoration. Type is Overpass, text contrast is at least 7:1, and spacing uses the 4 to 64 scale.
 - Accessibility is part of the implementation, not a later visual pass. Preserve keyboard navigation, focus visibility, reduced-motion behavior, semantic labels, and modal focus trapping.
 - Prefer restrained motion and clear information hierarchy over decorative effects.
 
@@ -28,6 +28,8 @@ Run:
 ```bash
 npm run check
 ```
+
+For anything in `server/`, run `npm run test:server` and `npm run test:self-host` against a local PostgreSQL and Relay.
 
 For database changes, also review:
 

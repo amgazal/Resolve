@@ -233,7 +233,7 @@ test('initial image failure keeps the ticket, metadata failures keep edits, and 
   await expect(page.getByLabel('Problem description')).toHaveValue('Corrected live report');
   await page.getByRole('button', { name: 'Save details' }).click();
   await expect(page.locator('.handoff')).toContainText('Corrected live report');
-  await expect(page.locator('.handoff')).toContainText('Phone · iOS');
+  await expect(page.locator('.handoff')).toContainText('Phone, iOS');
   await page.getByLabel('Note for IT (optional)').fill('Error appears when connecting.');
   await page.route('**/functions/v1/ticket-image*', route => route.fulfill({ status: 503, body: '{}' }), { times: 1 });
   await page.getByRole('button', { name: 'Send to IT', exact: true }).click();

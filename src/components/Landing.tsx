@@ -23,13 +23,10 @@ export function Landing({
   return (
     <div className="landing">
       <div className="landing-col">
-        <p className="greeting rise">Hello {firstName} — you've reached the right place.</p>
-        <h1 className="display rise" style={{ animationDelay: "60ms" }}>What's going wrong?</h1>
-        <p className="lede rise" style={{ animationDelay: "100ms" }}>
-          Tell us what’s happening. We’ll narrow it down and bring in IT only if needed.
-        </p>
+        <h1 className="display">What's going wrong?</h1>
+        <p className="lede">Hi {firstName}. Describe it in your own words. We’ll narrow it down together and bring in IT if you need them.</p>
 
-        <div className="writebox rise" style={{ animationDelay: "150ms" }}>
+        <div className="landing-block writebox">
           <textarea
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -40,10 +37,11 @@ export function Landing({
           />
         </div>
 
-        <p className="label label-gap rise" style={{ animationDelay: "190ms" }}>
+        <div className="landing-block">
+        <p className="label">
           Which of these is closest? {suggestedFields.has("category") ? <span className="suggestion-note">Suggested from your description</span> : null}
         </p>
-        <div className="cats rise" style={{ animationDelay: "210ms" }}>
+        <div className="cats">
           {catalog.categories.map((c) => (
             <button
               key={c.id}
@@ -51,14 +49,16 @@ export function Landing({
               onClick={() => setCategoryId(c.id)}
               aria-pressed={categoryId === c.id}
             >
-              <span className="cat-icon"><Icon name={c.icon} size={19} /></span>
+              <span className="cat-icon"><Icon name={c.icon} size={26} /></span>
               <span className="cat-label">{c.label}</span>
               <span className="cat-hint">{c.hint}</span>
             </button>
           ))}
         </div>
 
-        <div className="context rise" style={{ animationDelay: "250ms" }}>
+        </div>
+
+        <div className="landing-block context">
           <label className="picker">
             <span>Device</span>
             <select value={device} onChange={(e) => setDevice(e.target.value)}>
@@ -77,7 +77,7 @@ export function Landing({
           </label>
         </div>
 
-        <div className="cta rise" style={{ animationDelay: "290ms" }}>
+        <div className="cta">
           <button className="btn btn-primary btn-lg" disabled={!categoryId || !device || !os || busy} onClick={onStart}>
             {busy ? "One moment…" : "Start"}
             {busy ? null : <Icon name="arrow" size={18} />}

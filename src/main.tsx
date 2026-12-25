@@ -2,6 +2,8 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { StepsPage, readStepsLink } from "./components/PhoneSteps";
+import "@fontsource-variable/overpass";
+import "@fontsource-variable/overpass-mono";
 import "./styles/resolve.css";
 
 const container = document.getElementById("root");
