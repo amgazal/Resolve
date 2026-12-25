@@ -95,3 +95,43 @@ The publisher's loopback metrics listener defaults to port 55881 and the receive
 Publisher gauges include pending, oldest_seconds (all unpublished states), published, failed, expired and retry_attempts from durable rows. submission_failures_total and submission_seconds_sum/count measure this process's submissions. Receiver counters include processed_total, duplicates_total, signature_rejections_total (includes expired), expired_signatures_total, failures_total and execution_seconds_sum/count. Process counters reset on restart; a metric first appears when observed. Use one publisher snapshot per database for aggregate alerts. Logs correlate ticket and event IDs; publication logs also carry Relay job ID. Look up the job's attempts using the dedicated application credential. No ticket contents are needed for this investigation.
 
 Resolve consumes the unpublished @amgazal/relay-sdk tarball from vendor through its npm lockfile. A clean npm ci uses that artifact. For updates, run npm test and npm pack in Relay's packages/relay-sdk, copy the new versioned tarball into vendor, update the local file dependency with npm install, and rerun the integration pilot. The SDK handles HTTP and errors. Resolve owns retries, immutable event envelopes and all database operations.
+
+## Phase 12 hosting checks
+
+Each connection URL must contain a single host, explicit username, password and database. Percent-encode individual credential fields and omit query strings and fragments. Use a provider DNS name with the correct CA trust chain. Set NODE_EXTRA_CA_CERTS to a read-only CA bundle before starting Node when needed. Plaintext is reserved for localhost, 127.0.0.1 and ::1. A malformed database URL now yields a generic configuration error. Do not disable Node certificate validation. The publisher must use HTTPS for remote Relay origins.
+
+Prefer direct long-lived connections where routing permits. For IPv4-only hosts evaluate the shared session pooler using the project-specific connection details and each restricted login. Before enabling transaction pooling, test both logins, role membership, effective statement timeout, TLS hostname validation and revocation through the actual pool. The driver disables prepared statements. That setting alone cannot establish compatibility with a hosted pooler. Verify the selected login with SELECT current_user and test that it cannot execute the other service's functions. Never substitute a project owner credential. See [Supabase connections](https://supabase.com/docs/guides/database/connecting-to-postgres) and [TLS verification](https://supabase.com/docs/guides/platform/ssl-enforcement).
+
+Readiness now requires a writable session, schema usage and execution privileges for all functions used by that process. Use an external probe timeout. Monitor job progress separately. Budget two connections per process including overlapping replicas during rotation. SIGTERM closes the receiver listeners and allows active requests to finish before closing the database pool. Give the supervisor time for the request deadline and database shutdown. After a hard kill, retain the receipt and let Relay redeliver.
+
+Run `node --import tsx --test tests/relay/database.test.ts` for offline configuration checks. The Phase 12 local pilot used password-authenticated direct PostgreSQL and a fixture HTTPS webhook. Hosted logins, certificate trust and Supavisor remain unverified. The readiness endpoint is only active for a running service, so include a continuous publisher in staging alongside the one-shot pilot.
+
+## Phase 13 independent staging
+
+Only use new staging resources after approval. Keep all production data, credentials and endpoints out of the rehearsal. Apply this repository's migrations to the separate synthetic Resolve project and provision the restricted logins above. Review grants with each real login, test denials, then deploy the receiver before enabling Relay delivery and starting the publisher. Keep all signing and publishing credentials out of the frontend.
+
+Build and check the images locally from this checkout with Docker running.
+
+```sh
+for service in publisher receiver; do
+  docker build -f Dockerfile.relay --target "$service" -t "resolve-${service}:check" . || exit 1
+done
+python3 tests/relay/images.py
+```
+
+The image test uses isolated PostgreSQL with fixture parent tables. The complete local integration uses the local Supabase setup above. Add `--restore` to the pilot command to restore archived Relay databases and selected Resolve tables in disposable databases. The drill covers mismatched recovery points and deliberate loss of a receipt. It excludes full Auth, Storage and policy restoration. Keep these destructive fixture tests local.
+
+Use separate apps with ops/relay/receiver.toml and ops/relay/publisher.toml, one 512 MB machine each, with the reviewed linux/amd64 image digest for that role. Supply the exact expected DNS name as RESOLVE_DATABASE_HOST and the provider CA as DB_CA_BASE64 for /db-ca.pem. Verify CA and hostname rejection before serving traffic. Each process receives only its own URL and service secrets.
+
+| App | Private values | Ingress |
+|---|---|---|
+| Receiver | RESOLVE_RECEIVER_DATABASE_URL and RELAY_SIGNING_SECRET matching the scoped worker alias | Public HTTPS /events/tickets to 55880 only |
+| Continuous publisher | RESOLVE_PUBLISHER_DATABASE_URL, HTTPS RELAY_URL and dedicated RELAY_API_KEY | None |
+
+The images set --hosted. The metrics listeners then bind on :: inside the machine. Restrict 55881 and 55882 to private monitoring and readiness probes. Never publish the ports. Confirm the receiver can start before workers send traffic and that a publisher restart reclaims expired outbox leases.
+
+### Authorized browser acceptance
+
+Deploy the frontend with only the new Resolve project's public client settings, disable automatic deployment and verify its project ID. Seed a synthetic end_user and the Connection fixture from tests/live/recovery.spec.ts with Laptop, macOS and a Yes answer leading to diagnosis. Install the locked dependencies and Playwright Chromium on the test host. Set STAGING_UI_ORIGIN to the exact HTTPS origin containing staging, APPROVED_STAGING_ORIGIN to the independently approved same origin and STAGING_SUPABASE_ORIGIN to the new HTTPS project origin. Inject STAGING_EMAIL and STAGING_PASSWORD privately. Run `node --import tsx tests/relay/staging.ts`. The check limits browser requests to those origins and submits a real synthetic ticket. An interrupted run may have committed a ticket. Reconcile before repeating.
+
+Correlate the displayed reference with ticket ID, event UUID, published job ID, attempts, receipt and exactly one acknowledgement in My requests. Repeat on fresh synthetic tickets through an approved staging proxy that discards one successful receiver response after commit. Restart only the staging receiver before retry. Restore the normal endpoint, check the same event has multiple attempts and one receipt and message after drain, then reload My requests. The browser assertion alone only checks the first visible result. Retire synthetic sessions, accounts and credentials after evidence collection. Neither hosted scenario has run.

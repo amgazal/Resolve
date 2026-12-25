@@ -16,6 +16,6 @@ export function monitor(component:"publisher"|"receiver", check:()=>Promise<bool
       res.writeHead(200,{"Content-Type":"text/plain; version=0.0.4"}).end(lines.join("\n")+"\n");
     } catch {res.writeHead(503).end();}
   });
-  if(!process.argv.includes("--once")) server.listen(port,"127.0.0.1");
+  if(!process.argv.includes("--once")) server.listen(port, process.argv.includes("--hosted") ? "::" : "127.0.0.1");
   return {add,close:()=>server.close()};
 }

@@ -9,6 +9,14 @@ Resolve has two deployment pieces:
 
 Without Supabase browser configuration, the frontend uses the in-memory demo adapter. Demo changes reset on reload.
 
+## Independent Relay staging
+
+Use the [Relay staging procedure](RELAY.md#phase-13-independent-staging) for a synthetic project, two separate backend processes and a separate static site. Keep the production Pages workflow, domain, GitHub settings and Supabase project unchanged. Obtain approval before provisioning, credential access, publication or hosted tests.
+
+Use a clean staging-only checkout with no existing linked project or local environment files. Verify the CLI project reference and the dry run against the entire supabase/migrations directory before applying changes. Check the final relay_service_roles migration and confirm the Data API excludes private and relay_infra. Enable Auth for the synthetic requester and set the site URL to the staging origin.
+
+For the staging static site, disable auto-deploy. Supply only VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY from the new project, set VITE_BASE_PATH=/ and leave ticket images disabled. Build with `npm ci && npm run build`, serve dist over HTTPS and verify the project origin in network requests before signing in. An absent browser configuration selects the in-memory adapter and invalidates the rehearsal.
+
 ## 1. Verify the project locally
 
 Use Node.js 22.20+ on the Node 22 release line and npm. From the project root:
@@ -33,7 +41,11 @@ supabase/04_hardening.sql
 supabase/05_product_completion.sql
 supabase/migrations/20260929000100_conversation_ownership.sql
 supabase/migrations/20260929000200_ticket_images.sql
+supabase/migrations/20260929000300_workflow_completion.sql
 supabase/migrations/20260930000100_requester_refinement.sql
+supabase/migrations/20261210000100_relay_notifications.sql
+supabase/migrations/20261210000200_restore_staff_queue.sql
+supabase/migrations/20261211000100_relay_service_roles.sql
 ```
 
 For a new database, choose either the SQL editor sequence above or the CLI migration below. They contain the same schema, policies, and functions; do not apply both to the same database.
@@ -195,4 +207,4 @@ Initial screenshots are normalized locally and uploaded only after the normal es
 
 ## Ticket notifications
 
-Apply the outbox and staff-queue migrations and run the server-side publisher and receiver alongside the existing deployment. See [Relay setup and recovery](RELAY.md).
+Apply the outbox, staff-queue and restricted service-role migrations through 20261211000100. Provision separate publisher and receiver logins and run the server-side publisher and receiver alongside the existing deployment. See [Relay setup and recovery](RELAY.md).

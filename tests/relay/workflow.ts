@@ -71,7 +71,13 @@ export async function verifyRelay(ticket: string, requester: SupabaseClient) {
         due(); // first claimant exited before submission
         const lost = await claim();
         const client=new RelayClient({baseUrl:required("RELAY_URL"),apiKey:required("RELAY_API_KEY")});
+        const capture = (...args: string[]) => {
+            if (process.env.PILOT_RECOVERY_DIR)
+                execFileSync("python3", ["tests/relay/recovery.py", ...args], { stdio: "inherit" });
+        };
+        capture("early");
         const job = await submitEvent(client,lost);
+        capture("accepted");
         due(); // Relay accepted; no acknowledgement reached Resolve
         publisher();
         assert.equal(sql("select job_id from " + row), job);
@@ -97,6 +103,8 @@ export async function verifyRelay(ticket: string, requester: SupabaseClient) {
         assert.equal(detail.status, "succeeded");
         assert.equal(detail.queue, "notifications");
         assert(detail.attempt_count >= 2);
+        capture("late");
+        capture("verify", event, ticket, job);
         // A quiet period longer than any operational replay target must not release the receipt.
         sql("update private.relay_receipts set received_at=now()-interval '10 years' where event_id='"+event+"'");
         await stopReceiver();
