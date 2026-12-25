@@ -105,7 +105,7 @@ test("from an empty server to an acknowledged ticket", async ({ browser, page })
 
   await test.step("someone can change their own password", async () => {
     await tech.reload();
-    await tech.getByRole("button", { name: "Account" }).click();
+    await tech.getByRole("button", { name: "Account", exact: true }).click();
     await tech.getByLabel("Current password").fill("seven paper boats");
     await tech.getByLabel("New password").fill("eight paper boats now");
     await tech.getByRole("button", { name: "Change password" }).click();
