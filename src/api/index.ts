@@ -1,17 +1,18 @@
 /**
- * One import site for the rest of the app.
+ * One import site for the rest of the app. Three backends satisfy the same
+ * `Api` type, so swapping them cannot silently change a payload:
  *
- * With Supabase credentials present, every call goes to the real backend.
- * Without them, the in-memory adapter takes over so the project still runs
- * for a reviewer who just cloned it. Both satisfy the same `Api` type, so
- * swapping one for the other cannot silently change a payload shape.
+ *   Resolve's own server   VITE_BACKEND=server, see docs/SELF_HOSTING.md
+ *   Supabase               when its public settings are present
+ *   In memory              otherwise, so a fresh clone runs with no setup
  */
-
 import type { Api } from "@/types";
 import { supabaseApi, isConfigured } from "./client";
 import { mockApi } from "./mockApi";
+import { serverApi } from "./serverApi";
 
-export const api: Api = isConfigured ? supabaseApi : mockApi;
+export const usingServer = import.meta.env.VITE_BACKEND === "server";
+export const api: Api = usingServer ? serverApi : isConfigured ? supabaseApi : mockApi;
 
 /** The UI mentions this once, quietly, so nobody mistakes demo data for real data. */
-export const usingLiveBackend = isConfigured;
+export const usingLiveBackend = usingServer || isConfigured;

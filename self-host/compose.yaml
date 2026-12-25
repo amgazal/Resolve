@@ -1,0 +1,46 @@
+# Resolve, Relay and PostgreSQL on one machine. Start it with ./start.sh
+name: resolve
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: resolve
+      POSTGRES_DB: resolve
+      POSTGRES_PASSWORD: ${RESOLVE_DB_PASSWORD:?Run ./start.sh}
+      RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?Run ./start.sh}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./create-relay-database.sh:/docker-entrypoint-initdb.d/relay.sh:ro
+    healthcheck: {test: [CMD, pg_isready, -U, resolve, -h, 127.0.0.1], interval: 2s, retries: 60}
+    restart: unless-stopped
+
+  # The job queue: confirmations, follow-ups on unattended tickets, nightly clean-up.
+  relay:
+    image: relay:resolve
+    build: {context: "https://github.com/amgazal/relay-queue.git#21c9f0e49b64f447f2f00a4f848fe3381fd4e63c", target: api}
+    depends_on: {db: {condition: service_healthy}}
+    environment:
+      RELAY_DATABASE_URL: postgres://relay:${RELAY_DB_PASSWORD}@db:5432/relay
+      RELAY_AUTO_MIGRATE: "true"
+      RELAY_API_ADDR: 0.0.0.0:8080
+      RELAY_API_METRICS_ADDR: ""
+      RELAY_API_KEY: ${RELAY_API_KEY:?Run ./start.sh}
+    healthcheck: {test: [CMD, /relay-api, ready], interval: 2s, retries: 60}
+    restart: unless-stopped
+
+  resolve:
+    image: resolve:local
+    build: {context: ..}
+    depends_on: {db: {condition: service_healthy}}
+    environment:
+      DATABASE_URL: postgres://resolve:${RESOLVE_DB_PASSWORD}@db:5432/resolve
+      RELAY_URL: http://relay:8080
+      RELAY_API_KEY: ${RELAY_API_KEY}
+      RESOLVE_SETUP_CODE: ${RESOLVE_SETUP_CODE:?Run ./start.sh}
+      RESOLVE_FOLLOW_UP_MINUTES: ${RESOLVE_FOLLOW_UP_MINUTES:-240}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    # Only this machine can reach it until you put an HTTPS proxy in front.
+    ports: ["${RESOLVE_BIND:-127.0.0.1}:${RESOLVE_PORT:-8090}:8090"]
+    restart: unless-stopped
+volumes:
+  data:

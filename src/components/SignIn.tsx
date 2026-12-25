@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { usingLiveBackend } from "@/api";
+import { Icon } from "./Icon";
 
 /**
  * Sign-in exists because the role is a database fact now. Which account
@@ -17,8 +18,8 @@ export function SignIn({
 
   if (!usingLiveBackend) return (
     <div className="landing"><div className="landing-col signin">
-      <p className="greeting">A guided path from problem to resolution.</p>
       <h1 className="display">Explore Resolve as</h1>
+      <p className="lede">An IT help desk that asks the right questions first, so a problem is either fixed on the spot or arrives with its history attached.</p>
       <div className="persona-list">
         {[
           ["Requester", "maya", "Describe a problem and try a guided fix."],
@@ -27,7 +28,7 @@ export function SignIn({
         ].map(([role, name, detail]) => (
           <button className="persona" key={name} disabled={busy}
             onClick={() => onSubmit(`${name}@northgate.test`, "")}>
-            <strong>{role}</strong><span>{detail}</span>
+            <strong>{role}</strong><span>{detail}</span><Icon name="arrow" size={24} />
           </button>
         ))}
       </div>
@@ -38,18 +39,11 @@ export function SignIn({
   return (
     <div className="landing">
       <div className="landing-col signin">
-        <p className="greeting rise">Welcome back.</p>
-        <h1 className="display rise" style={{ animationDelay: "60ms" }}>
-          Sign in to get help.
-        </h1>
-        <p className="lede rise" style={{ animationDelay: "100ms" }}>
-          Your account decides what you see. Most people land straight in support;
-          the IT desk and the question editor open only for the team that runs them.
-        </p>
+        <h1 className="display">Sign in</h1>
+        <p className="lede">Use your work account to get help or to run the IT desk.</p>
 
         <form
-          className="signin-form rise"
-          style={{ animationDelay: "150ms" }}
+          className="signin-form"
           onSubmit={(e) => {
             e.preventDefault();
             if (!busy && email.trim() && password) {
@@ -62,7 +56,7 @@ export function SignIn({
             <input
               type="email" value={email} autoComplete="username"
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@northgate.test"
+              placeholder="you@company.com"
             />
           </label>
 

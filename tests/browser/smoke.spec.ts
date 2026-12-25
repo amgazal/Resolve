@@ -9,7 +9,7 @@ async function enter(page: Page, role: string) {
   if (role === 'Administrator') await expect(page.getByLabel('Answer text').first()).toBeVisible();
 }
 async function accessible(page: Page) {
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'wcag2aaa']).analyze();
   expect(results.violations).toEqual([]);
 }
 async function noMobileOverflow(page: Page) {
@@ -186,7 +186,7 @@ test('admin previews saved draft, validates changes, publishes and reads archive
   await enter(page, 'Administrator');
   await page.getByRole('button', { name: 'Preview saved questions' }).click();
   const preview = page.getByRole('region', { name: 'Draft preview' });
-  await expect(preview).toContainText('Preview / test mode');
+  await expect(preview).toContainText('Preview of version');
   await preview.getByRole('button', { name: 'Yes', exact: true }).click();
   await preview.getByRole('button', { name: 'Restart preview' }).click();
   await preview.getByRole('button', { name: 'Exit preview' }).click();
@@ -202,7 +202,7 @@ test('admin previews saved draft, validates changes, publishes and reads archive
   await page.getByLabel('Version history').selectOption({ label: await page.getByLabel('Version history').locator('option').filter({ hasText: 'archived' }).first().textContent() ?? '' });
   await expect(page.getByLabel('Answer text').first()).toBeDisabled();
   await page.getByText('Recent admin activity', { exact: true }).click();
-  await expect(page.getByText(/tree published ·/)).toBeVisible();
+  await expect(page.getByText(/tree published:/)).toBeVisible();
 });
 
 test('support image normalization, thread preview, keyboard viewer, and mobile layout', async ({ page }) => {
@@ -244,4 +244,25 @@ test('support image normalization, thread preview, keyboard viewer, and mobile l
   await expect(panel.locator('.ticket-workflow')).toContainText('waiting');
   await expect(panel.locator('.ticket-workflow')).toContainText('Jordan Ellis');
   await expect(panel.getByRole('button', { name: 'Send & wait for reply', exact: true })).toHaveCount(0);
+});
+
+test('admin invites someone, changes a role and removes access', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: /Administrator/ }).click();
+  await page.getByRole('button', { name: 'People', exact: true }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Noor Haddad');
+  await page.getByLabel('Work email').fill('noor@northgate.test');
+  await page.getByRole('button', { name: 'Invite' }).click();
+  await expect(page.getByLabel('Link to send')).toHaveValue(/#\/welcome\//);
+  await page.getByLabel('Role for Noor Haddad').selectOption('technician');
+  await expect(page.getByText('Noor Haddad is now a technician')).toBeVisible();
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+  }
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa', 'wcag2aaa']).analyze();
+  expect(violations).toEqual([]);
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Remove access for Noor Haddad' }).click();
+  await expect(page.getByRole('button', { name: 'Restore access for Noor Haddad' })).toBeVisible();
 });

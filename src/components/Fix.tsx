@@ -26,11 +26,10 @@ export function Fix({
   return (
     <>
       <header className="col-head">
-        <p className="label">Step 2 of 3 · Likely fix</p>
-        <h2 className="col-title">{dx.title}</h2>
+        <p className="label">Step 2 of 3</p>
+        <h1 className="col-title">{dx.title}</h1>
         <p className="hint">
-          A few things to try, most likely first. Do one, tell us what happened,
-          and we'll take it from there.
+          Try these in order, most likely first, and say what happened after each one.
         </p>
       </header>
 
@@ -47,7 +46,7 @@ export function Fix({
                 <p className="step-title">{stepTitle(dx.key, s)}</p>
                 {stateName === "now" ? (
                   <>
-                    <p className="label active-step-label">Current step{session.operatingSystem && session.operatingSystem !== "Not sure" ? ` · ${session.operatingSystem}` : ""}</p>
+                    <p className="label active-step-label">Current step{session.operatingSystem && session.operatingSystem !== "Not sure" ? `, ${session.operatingSystem}` : ""}</p>
                     <p className="step-detail">{stepGuidance(dx.key, s, session.operatingSystem)}</p>
                     {wait ? <StepTimer key={s.id} seconds={wait} /> : null}
                     <div className="step-result">
@@ -63,7 +62,7 @@ export function Fix({
                     </div>
                   </>
                 ) : stateName === "done" ? (
-                  <p className="step-detail muted">Tried — didn't fix the issue.</p>
+                  <p className="step-detail muted">Tried. It didn’t help.</p>
                 ) : null}
               </div>
             </li>

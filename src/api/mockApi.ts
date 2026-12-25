@@ -12,7 +12,7 @@ const demoImages = new Map<string, { attachment: TicketAttachment; ticketId: str
 import type {
   Api, AssignableStaff, AttemptOutcome, Catalog, Diagnosis, DiagnosisSummary, EditableNode,
   EditableOption, EditableTree, Fact, Priority, Profile, Question, QueueStats,
-  SavedRoute, SessionState, Step, TicketDetail, TicketRow, TicketStatus, TrailNode, TicketMessage, RequesterTicket, AdminAuditEvent,
+  PeopleApi, Person, SavedRoute, SessionState, Step, TicketDetail, TicketRow, TicketStatus, TrailNode, TicketMessage, RequesterTicket, AdminAuditEvent,
 } from "@/types";
 import { validateMockTree } from "./treeValidation";
 import { CATEGORIES, DEVICES, SYSTEMS } from "@/data/categories";
@@ -51,6 +51,30 @@ const PEOPLE: Record<string, Profile> = {
 };
 
 let current: Profile | null = null;
+
+const team: Person[] = [
+  ...Object.values(PEOPLE).map((p): Person => ({ id: p.id, fullName: p.fullName, email: p.email, role: p.role as Person["role"], status: "active", lastSeen: null })),
+  { id: "u_priya", fullName: "Priya Raman", email: "priya@northgate.test", role: "end_user", status: "active", lastSeen: null },
+  { id: "u_lena", fullName: "Lena Fischer", email: "lena@northgate.test", role: "technician", status: "invited", lastSeen: null },
+];
+const demoLink = () => `https://help.northgate.test/#/welcome/${Math.random().toString(36).slice(2)}`;
+const people: PeopleApi = {
+  async getPeople() { return wait(team.map(p => ({ ...p }))); },
+  async updatePerson(id, { role, disabled }) {
+    const person = team.find(p => p.id === id);
+    if (!person) fail("That person isn’t here.");
+    if (role) person!.role = role;
+    if (disabled !== undefined) person!.status = disabled ? "disabled" : "active";
+    return wait(undefined);
+  },
+  async invitePerson({ fullName, email, role }) {
+    if (team.some(p => p.email === email.trim().toLowerCase())) fail("Someone already uses that email.");
+    team.push({ id: uid("u"), fullName: fullName.trim(), email: email.trim().toLowerCase(), role, status: "invited", lastSeen: null });
+    return wait(demoLink());
+  },
+  async newLink() { return wait(demoLink()); },
+  async changePassword() { return wait(undefined); },
+};
 
 /* ------------------------------- seeding -------------------------------- */
 
@@ -287,6 +311,8 @@ function routeSnapshot(t: MTicket) {
 /* ------------------------------- the adapter ---------------------------- */
 
 export const mockApi: Api = {
+  people,
+
   async getProfile() { return wait(current); },
 
   async signIn(email) {

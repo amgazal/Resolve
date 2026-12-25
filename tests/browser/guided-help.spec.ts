@@ -12,7 +12,7 @@ async function reachFix(page: Page) {
   for (const name of ['Yes', 'Yes', 'All of them', 'Nothing changed']) await page.getByRole('button', { name, exact: true }).click();
 }
 async function clean(page: Page) {
-  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa', 'wcag2aaa']).analyze()).violations).toEqual([]);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 850 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), `overflow at ${width}`).toBe(true);
