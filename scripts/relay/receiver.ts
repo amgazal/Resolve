@@ -7,7 +7,9 @@ const secret = required("RELAY_SIGNING_SECRET");
 if (Buffer.byteLength(secret) < 32)
     throw new Error("Signing secret too short");
 const db = database("receiver");
-const metrics=monitor("receiver",async()=>!!(await db`select has_function_privilege(current_user,'relay_infra.receive_ticket_notification(uuid,uuid)','EXECUTE') as ok`)[0]?.ok);
+const metrics=monitor("receiver",async()=>!!(await db`select current_setting('transaction_read_only')='off'
+    and has_schema_privilege(current_user,'relay_infra','USAGE')
+    and has_function_privilege(current_user,'relay_infra.receive_ticket_notification(uuid,uuid)','EXECUTE') as ok`)[0]?.ok);
 async function receive(req: IncomingMessage): Promise<number> {
     if (req.method !== "POST" || req.url !== "/events/tickets")
         return 404;
@@ -61,3 +63,10 @@ const server = createServer({ requestTimeout: 10000, headersTimeout: 5000 }, asy
     res.writeHead(code).end();
 });
 server.listen(Number(process.env.RECEIVER_PORT ?? 55880), process.env.RECEIVER_HOST ?? "127.0.0.1", () => process.send?.("ready"));
+
+function shutdown() {
+    metrics.close();
+    server.close(() => { void db.end({ timeout: 5 }); });
+}
+process.once("SIGTERM", shutdown);
+process.once("SIGINT", shutdown);

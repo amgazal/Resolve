@@ -1,0 +1,21 @@
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS build
+WORKDIR /build
+COPY package.json package-lock.json ./
+COPY vendor/ ./vendor/
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY scripts/relay/ ./scripts/relay/
+RUN node_modules/.bin/esbuild scripts/relay/publisher.ts scripts/relay/receiver.ts \
+    --bundle --platform=node --target=node24 --format=esm --out-extension:.js=.mjs --outdir=/out
+
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runtime
+USER node
+WORKDIR /app
+ENV NODE_ENV=production
+
+FROM runtime AS publisher
+COPY --from=build /out/publisher.mjs .
+ENTRYPOINT ["node","publisher.mjs","--hosted"]
+
+FROM runtime AS receiver
+COPY --from=build /out/receiver.mjs .
+ENTRYPOINT ["node","receiver.mjs","--hosted"]

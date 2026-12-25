@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 import uuid
+import time
+import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 RELAY = Path(sys.argv[1]).resolve()
@@ -15,7 +17,7 @@ assert 'project_id = "resolve-relay-pilot"' in (BACKEND / "supabase/config.toml"
 status = json.loads(subprocess.check_output([ROOT / "node_modules/.bin/supabase", "status",
                     "--workdir", BACKEND, "-o", "json"], text=True))
 assert status["API_URL"] == "http://127.0.0.1:56321"
-with tempfile.TemporaryDirectory() as directory:
+with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as recovery:
     certs = Path(directory)
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                     "-subj", "/CN=ticket-receiver.test", "-addext", "subjectAltName=DNS:ticket-receiver.test",
@@ -64,13 +66,34 @@ with tempfile.TemporaryDirectory() as directory:
         runtime=dict(os.environ,**passwords,
                      RELAY_URL="http://"+compose("port","api","8080"),RELAY_API_KEY=key,RELAY_SIGNING_SECRET=secret,
                      PILOT_OTHER_KEY=other,PILOT_BACKEND_DIR=str(BACKEND),RESOLVE_RELAY_PILOT="1")
+        runtime.pop("PILOT_RECOVERY_DIR",None)
+        if sys.argv[3:] == ["--restore"]:
+            runtime.update(PILOT_RECOVERY_DIR=recovery,COMPOSE_PROJECT_NAME=env["COMPOSE_PROJECT_NAME"])
         compose("up","--build","-d","--wait","worker")
         subprocess.run(["npm","run","test:integration"],check=True,cwd=ROOT,env=runtime)
         receiver_env={k:v for k,v in runtime.items() if k not in ("RESOLVE_PUBLISHER_DATABASE_URL","RELAY_API_KEY","PILOT_OTHER_KEY","SUPABASE_SERVICE_ROLE_KEY","SUPABASE_SECRET_KEY")}
         receiver=subprocess.Popen(["node","--import","tsx","scripts/relay/receiver.ts"],cwd=ROOT,env=receiver_env)
         try:
-            browser_env={k:v for k,v in runtime.items() if k not in ("RESOLVE_RECEIVER_DATABASE_URL","RELAY_SIGNING_SECRET","PILOT_OTHER_KEY","SUPABASE_SERVICE_ROLE_KEY","SUPABASE_SECRET_KEY")}
-            subprocess.run(["npm","run","test:browser:live","--","--grep","Relay ticket acknowledgement"],check=True,cwd=ROOT,env=browser_env)
+            publisher_env={k:v for k,v in runtime.items() if k not in ("RESOLVE_RECEIVER_DATABASE_URL","RELAY_SIGNING_SECRET","PILOT_OTHER_KEY","SUPABASE_SERVICE_ROLE_KEY","SUPABASE_SECRET_KEY")}
+            publisher=subprocess.Popen(["node","--import","tsx","scripts/relay/publisher.ts"],cwd=ROOT,env=publisher_env)
+            try:
+                for port in (55881,55882):
+                    for _ in range(50):
+                        if receiver.poll() is not None or publisher.poll() is not None:
+                            raise RuntimeError("pilot service exited")
+                        try:
+                            with urllib.request.urlopen(f"http://127.0.0.1:{port}/readyz",timeout=2) as response:
+                                if response.status==200:
+                                    break
+                        except urllib.error.URLError:
+                            time.sleep(.2)
+                    else:
+                        raise RuntimeError("pilot service not ready")
+                browser_env={k:v for k,v in publisher_env.items() if k not in ("RESOLVE_PUBLISHER_DATABASE_URL","RELAY_API_KEY")}
+                subprocess.run(["npm","run","test:browser:live","--","--grep","Relay ticket acknowledgement"],check=True,cwd=ROOT,env=browser_env)
+            finally:
+                publisher.terminate()
+                publisher.wait(timeout=10)
         finally:
             receiver.terminate()
             receiver.wait(timeout=10)
