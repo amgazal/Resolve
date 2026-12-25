@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ImageDraft, type ImageDraftState } from "./ImageDraft";
 import { IssueDetailsEditor } from "./IssueDetailsEditor";
 import type { Catalog, SessionState } from "@/types";
+import { CheckResult } from "./DeviceCheck";
+import { noteWithCheck, type DeviceCheck } from "@/support/deviceCheck";
 
 /**
  * The handoff is shown as a document rather than a terminal dump. The
@@ -10,7 +12,11 @@ import type { Catalog, SessionState } from "@/types";
  */
 export function Escalate({
   session, note, setNote, onSend, onBack, busy, catalog, images, onSaveDetails, onUndo, onRestart,
+  check, includeCheck, setIncludeCheck,
 }: {
+  check: DeviceCheck | null;
+  includeCheck: boolean;
+  setIncludeCheck: (v: boolean) => void;
   session: SessionState;
   catalog: Catalog; images: ImageDraftState;
   onSaveDetails: (details: { description: string; device: string; operatingSystem: string }) => Promise<boolean>;
@@ -96,6 +102,13 @@ export function Escalate({
             <div className="summary-row"><p className="hlabel">Supporting image (optional)</p></div>
             <ImageDraft draft={images} disabled={busy} inputLabel="Add screenshot or photo" />
           </section>
+
+          {check ? <section>
+            <div className="summary-row"><p className="hlabel">Device check</p></div>
+            <CheckResult check={check} />
+            <label className="include-check"><input type="checkbox" checked={includeCheck} disabled={busy} onChange={(e) => setIncludeCheck(e.target.checked)} /> Include this in the request</label>
+            {includeCheck && noteWithCheck(note, check) === note ? <p className="hint">Your note is too long to add the check. Shorten it to include both.</p> : null}
+          </section> : null}
 
           <section>
             <label className="label" htmlFor="note">Note for IT (optional)</label>

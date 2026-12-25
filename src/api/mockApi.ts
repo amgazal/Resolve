@@ -220,6 +220,18 @@ replay({ who: PEOPLE["maya@northgate.test"]!, slug: "wifi", device: "Laptop", os
   answers: ["Yes", "Yes", "All of them", "Nothing changed"], attempted: 3,
   note: "Happens on the third floor only. Worked fine yesterday." });
 
+replay({ who: { id: "u_samir", fullName: "Samir Haddad", email: "samir@northgate.test", role: "end_user" },
+  slug: "wifi", device: "Laptop", os: "Windows", minutes: 31,
+  description: "Connected to the office network but every page times out.",
+  answers: ["Yes", "Yes", "All of them", "Nothing changed"], attempted: 1,
+  note: "I'm in the third floor meeting room." });
+
+replay({ who: { id: "u_lena", fullName: "Lena Fischer", email: "lena@northgate.test", role: "end_user" },
+  slug: "wifi", device: "Laptop", os: "macOS", minutes: 44,
+  description: "Wi-Fi says connected but nothing opens.",
+  answers: ["Yes", "Not sure", "All of them", "Not sure"], attempted: 2,
+  note: "Third floor, near the printers." });
+
 replay({ who: { id: "u_daniel", fullName: "Daniel Reyes", email: "daniel@northgate.test", role: "end_user" },
   slug: "login", device: "Phone", os: "iOS", minutes: 24,
   description: "It keeps saying my code is wrong even though I just generated it.",
