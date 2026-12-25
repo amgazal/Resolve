@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Catalog, Profile, SessionState } from "@/types";
 import { AUTH_EXPIRED_EVENT } from "@/api/authEvents";
 import { confirmLeave } from "@/unsaved";
-import { api, usingLiveBackend } from "@/api";
+import { api, usingLiveBackend, usingServer } from "@/api";
+import { getSessionInfo } from "@/api/serverApi";
+import { Account } from "@/components/Account";
+import { Mark } from "@/components/Mark";
+import { SetUp, Welcome, readWelcomeLink } from "@/components/Welcome";
+import { People } from "@/admin/People";
 
 import { useImageDraft } from "@/components/ImageDraft";
 import { MyRequests } from "@/components/MyRequests";
@@ -21,7 +26,7 @@ import { noteWithCheck, type DeviceCheck } from "@/support/deviceCheck";
 
 import "@/styles/resolve.css";
 
-type Surface = "support" | "desk" | "editor" | "requests";
+type Surface = "support" | "desk" | "editor" | "requests" | "people" | "account";
 type Stage = "landing" | "diagnose" | "fix" | "escalate" | "resolved" | "sent";
 
 const ACTIVE_SESSION_KEY = "resolve.activeSessionId";
@@ -51,6 +56,8 @@ function stageForSession(session: SessionState): Stage {
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [checking, setChecking] = useState(true);
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [welcome, setWelcome] = useState(() => usingServer ? readWelcomeLink(window.location.hash) : null);
   const [surface, setSurface] = useState<Surface>("support");
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,7 +116,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const generation = authGeneration.current;
-    api.getProfile()
+    (usingServer ? getSessionInfo().then(info => { if (active) setNeedsSetup(info.setup); return info.person; }) : api.getProfile())
       .then(value => { if (active && generation === authGeneration.current) setProfile(value); })
       .catch(() => { if (active && generation === authGeneration.current) setProfile(null); })
       .finally(() => { if (active) setChecking(false); });
@@ -300,6 +307,18 @@ export default function App() {
     if (p) { setProfile(p); setSurface(!usingLiveBackend && p.role === "admin" ? "editor" : !usingLiveBackend && p.role === "technician" ? "desk" : "support"); flash(`Signed in as ${p.fullName}`); }
   }
 
+  function leaveWelcome() {
+    setWelcome(null);
+    window.history.replaceState(null, "", window.location.pathname);
+  }
+
+  /** After setup or an invitation, the server has already signed this person in. */
+  async function enter() {
+    leaveWelcome();
+    const p = await run(() => api.getProfile());
+    if (p) { clearFlow(); setProfile(p); setSurface(p.role === "admin" && api.people ? "people" : "support"); }
+  }
+
   async function signOut() {
     if (!confirmLeave()) return;
     const signedOut = await run(async () => { await api.signOut(); return true; }, true);
@@ -308,66 +327,40 @@ export default function App() {
 
   /* ------------------------------- render ------------------------------- */
 
+  const views: [Surface, string][] = [
+    ["support", "Get help"], ["requests", "My requests"],
+    ...(isStaff ? [["desk", "IT desk"] as [Surface, string]] : []),
+    ...(isAdmin ? [["editor", "Questions"] as [Surface, string]] : []),
+    ...(isAdmin && api.people ? [["people", "People"] as [Surface, string]] : []),
+    ...(usingServer ? [["account", "Account"] as [Surface, string]] : []),
+  ];
+  const organization = usingLiveBackend ? profile?.organization : "Northgate IT";
+
   if (checking) return <div className="rsv"><div className="loading">One moment…</div></div>;
 
   return (
     <div className="rsv">
-      <header className="masthead">
+      <header className="masthead"><div className="masthead-in">
         <div className="wordmark">
-          <span className="wordmark-dot" aria-hidden="true" />
+          <Mark />
           <span className="wordmark-name">Resolve</span>
-          <span className="wordmark-org">Northgate IT</span>
+          {organization ? <span className="wordmark-org">{organization}</span> : null}
         </div>
 
         {profile ? (
           <div className="masthead-right">
-            {surface === "support" && stage !== "landing" ? (
-              <button className="btn btn-plain btn-sm" onClick={() => void restart()} disabled={busy}>Start over</button>
-            ) : null}
-
             {profile.role !== "unprovisioned" ? (
               <div className="switch" role="group" aria-label="Choose a view">
-                <button
-                  disabled={busy || images.busy} aria-pressed={surface === "support"}
-                  className={surface === "support" ? "on" : ""}
-                  onClick={() => { if (surface !== "support" && confirmLeave()) setSurface("support"); }}
-                >
-                  Get help
-                </button>
-                <button disabled={busy || images.busy} aria-pressed={surface === "requests"} className={surface === "requests" ? "on" : ""}
-                  onClick={() => { if (confirmLeave()) setSurface("requests"); }}>My requests</button>
-                {isStaff ? <button
-                  disabled={busy || images.busy} aria-pressed={surface === "desk"}
-                  className={surface === "desk" ? "on" : ""}
-                  onClick={() => { if (surface !== "desk" && confirmLeave()) setSurface("desk"); }}
-                >
-                  IT desk
-                </button> : null}
-                {isAdmin ? (
-                  <button
-                    disabled={busy || images.busy} aria-pressed={surface === "editor"}
-                    className={surface === "editor" ? "on" : ""}
-                    onClick={() => { if (surface !== "editor" && confirmLeave()) setSurface("editor"); }}
-                  >
-                    Questions
-                  </button>
-                ) : null}
+                {views.map(([id, label]) => <button key={id} disabled={busy || images.busy} aria-pressed={surface === id} className={surface === id ? "on" : ""}
+                  onClick={() => { if ((surface !== id || id === "requests") && confirmLeave()) setSurface(id); }}>{label}</button>)}
               </div>
             ) : null}
-
-            <button
-              className="btn btn-plain who-btn"
-              onClick={() => void signOut()}
-              title="Sign out"
-              aria-label={`Sign out ${profile.fullName}`}
-              disabled={busy}
-            >
-              {usingLiveBackend ? profile.fullName.split(" ")[0] : "Switch role"}
-              <span className="role-chip">{profile.role.replace("_", " ")}</span>
+            <button className="who-btn" onClick={() => void signOut()} aria-label={`Sign out ${profile.fullName}`} disabled={busy}>
+              {usingLiveBackend ? "Sign out" : "Switch role"}
             </button>
           </div>
         ) : null}
-      </header>
+      </div></header>
 
       {error ? (
         <div className="banner" role="alert">
@@ -381,7 +374,9 @@ export default function App() {
       ) : null}
 
       <main className="page">
-        {!profile ? (
+        {welcome ? <Welcome token={welcome} onDone={() => void enter()} onLeave={leaveWelcome} />
+        : !profile && needsSetup ? <SetUp onDone={() => { setNeedsSetup(false); void enter(); }} />
+        : !profile ? (
           <SignIn onSubmit={signIn} busy={busy} />
         ) : profile.role === "unprovisioned" ? (
           <div className="empty"><h1 className="col-title">Your account is awaiting access.</h1>
@@ -395,6 +390,8 @@ export default function App() {
           </div>
         ) : restoring ? <div className="loading" role="status">Restoring your support session…</div>
         : catalogError ? <div className="empty" role="alert"><p>We couldn't load the categories.</p><button className="btn" onClick={() => setCatalogRetry((n) => n + 1)}>Retry</button></div>
+        : surface === "account" && api.people ? <Account profile={profile} people={api.people} flash={flash} />
+        : surface === "people" && isAdmin && api.people ? <People people={api.people} currentUserId={profile.id} flash={flash} onError={setError} />
         : surface === "desk" && isStaff ? (
           <ITDesk currentUserId={profile.id} flash={flash} onError={setError} />
         ) : surface === "requests" ? <MyRequests initialSelected={sentTicketId} pendingImages={imageFailure && sentTicketId ? { ticketId: sentTicketId, draft: images, retry: retryImages } : undefined} /> : surface === "editor" && isAdmin ? (
@@ -437,7 +434,7 @@ export default function App() {
                 />
               ) : (
                 <Escalate
-                  session={session} note={note} setNote={setNote} catalog={catalog} images={images} onSaveDetails={saveDetails} onUndo={undo} onRestart={restart}
+                  session={session} note={note} setNote={setNote} catalog={catalog} images={images} onSaveDetails={saveDetails} onUndo={undo}
                   onSend={send} onBack={() => setStage("fix")} busy={busy}
                   check={check} includeCheck={includeCheck} setIncludeCheck={setIncludeCheck}
                 />
@@ -446,16 +443,17 @@ export default function App() {
 
             <aside className="sidebar">
               <div className="cardlet">
-                <p className="label">Your report</p>
+                <div className="summary-row"><p className="label">Your report</p>
+                  <button className="btn btn-plain btn-sm" onClick={() => void restart()} disabled={busy}>Start over</button></div>
                 {stage !== "escalate" ? <p className="said">{session.description || "No additional description provided."}</p> : null}
                 <p className="meta">
                   {[session.device, session.operatingSystem, session.categoryLabel]
-                    .filter(Boolean).join(" · ")}
+                    .filter(Boolean).join(", ")}
                 </p>
               </div>
 
               {stage !== "escalate" ? <div className="cardlet">
-                <p className="label">What we know</p>
+                <p className="label">What we know so far</p>
                 {session.facts.length ? (
                   <dl className="facts">
                     {session.facts.map((f, i) => (
@@ -467,13 +465,11 @@ export default function App() {
                     This fills in as you answer. It's exactly what your IT team will see.
                   </p>
                 )}
-              </div>
-
-              : null}
-              <div className="cardlet">
-                <p className="label">Where we are</p>
+              </div> : null}
+              {stage !== "diagnose" ? <div className="cardlet">
+                <p className="label">Your route</p>
                 <Trail nodes={session.path} />
-              </div>
+              </div> : null}
             </aside>
           </div>
         ) : null}
@@ -481,7 +477,7 @@ export default function App() {
 
       {!usingLiveBackend && profile ? (
         <p className="demo-flag">
-          Demo mode · Example data resets on reload.
+          Demo. The people and tickets are examples, and changes reset when you reload.
         </p>
       ) : null}
 

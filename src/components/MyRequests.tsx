@@ -36,7 +36,7 @@ export function MyRequests({ initialSelected = null, pendingImages }: { initialS
   }, [selected]);
   useEffect(() => { void refresh(); return () => { generation.current++; }; }, [refresh]);
   return <div className="requests">
-    <header className="desk-head"><div><p className="label">Your support</p><h1 className="col-title">My requests</h1></div>
+    <header className="desk-head"><div><h1 className="col-title">My requests</h1></div>
       <button className="btn btn-plain btn-sm" disabled={loading || sending} onClick={() => void refresh()}>Refresh</button></header>
     {error ? <p role="alert" className="banner">{error}<button className="btn" onClick={() => void refresh()}>Retry</button></p> : null}
     {loading ? <p role="status">Loading requests…</p> : null}
@@ -51,7 +51,6 @@ export function MyRequests({ initialSelected = null, pendingImages }: { initialS
             <span className="label">{t.reference}</span><span className="request-subject">{t.subject}</span>
             <span className="request-status">{requesterStatus[t.status]}</span>
             <time className="hint" dateTime={t.lastActivityAt ?? t.createdAt}>Last activity {new Date(t.lastActivityAt ?? t.createdAt).toLocaleString()}</time>
-            <span className="request-open">Open request →</span>
           </button>
         </li>)}</ul>
       </section>)}

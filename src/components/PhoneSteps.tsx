@@ -4,6 +4,7 @@ import { DIAGNOSES } from "@/data/diagnoses";
 import { stepGuidance, stepTitle } from "@/data/guidance";
 import { waitIn } from "@/support/timer";
 import { StepTimer } from "./StepTimer";
+import { Mark } from "./Mark";
 
 /** Only the built-in fix travels in the link. No report, answer or account detail does. */
 export function stepsLink(key: string, os: string | null): string {
@@ -49,7 +50,7 @@ export function StepsPage({ diagnosisKey, os }: { diagnosisKey: string; os: stri
   const [done, setDone] = useState<Set<number>>(new Set());
   return (
     <div className="rsv">
-      <header className="masthead"><div className="wordmark"><span className="wordmark-dot" aria-hidden="true" /><span className="wordmark-name">Resolve</span></div></header>
+      <header className="masthead"><div className="masthead-in"><div className="wordmark"><Mark /><span className="wordmark-name">Resolve</span></div></div></header>
       <main className="page steps-page">
         <h1 className="col-title">{diagnosis.title}</h1>
         <p className="hint">Try these in order, most likely first. Then go back to your request and say what happened.</p>

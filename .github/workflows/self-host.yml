@@ -1,0 +1,72 @@
+name: Self-hosted Resolve
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  self-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start Resolve the way a new user would
+        run: ./self-host/start.sh
+      - name: Use it in a browser, from setup to a confirmed ticket
+        run: |
+          . ./self-host/.env
+          RESOLVE_SETUP_CODE="$RESOLVE_SETUP_CODE" npm run test:self-host
+      - name: Relay's database user cannot open Resolve's database
+        run: |
+          . ./self-host/.env
+          ! docker compose -f self-host/compose.yaml exec -T -e PGPASSWORD="$RELAY_DB_PASSWORD" db psql -h db -U relay -d resolve -c 'select 1'
+      - name: Tickets survive a Relay outage
+        run: |
+          docker compose -f self-host/compose.yaml stop relay
+          curl -fsS http://127.0.0.1:8090/readyz
+          docker compose -f self-host/compose.yaml start relay
+      - name: Data survives a restart and a second start
+        run: |
+          ./self-host/start.sh
+          curl -fsS http://127.0.0.1:8090/api/session | grep '"setup":false'
+      - name: Backup and restore
+        run: |
+          c="docker compose -f self-host/compose.yaml"
+          $c exec -T db pg_dump -U resolve -Fc resolve > /tmp/resolve.dump
+          $c down -v && ./self-host/start.sh
+          $c stop resolve
+          $c exec -T db pg_restore -U resolve -d resolve --clean --if-exists < /tmp/resolve.dump
+          $c start resolve
+          curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://127.0.0.1:8090/api/session | grep '"setup":false'
+      - if: failure()
+        run: docker compose -f self-host/compose.yaml logs --tail 100
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build:self-host
+      - name: Start PostgreSQL and Relay
+        run: |
+          git clone --depth 1 https://github.com/amgazal/relay-queue.git /tmp/relay
+          docker compose -f /tmp/relay/quickstart.yaml up -d --build --wait
+          docker run -d --name test-db -e POSTGRES_PASSWORD=test -p 5433:5432 postgres:17
+          timeout 60 sh -c 'until docker exec test-db pg_isready -h 127.0.0.1; do sleep 1; done'
+      - run: npm run test:server
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@127.0.0.1:5433/postgres
+          RELAY_URL: http://127.0.0.1:8080
+          RELAY_API_KEY: local-development-key

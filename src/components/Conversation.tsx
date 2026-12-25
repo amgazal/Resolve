@@ -33,7 +33,7 @@ export function Conversation({ messages, resolved, staff = false, disabled = fal
     <h2 className="hlabel">Conversation with {staff ? requester ?? "requester" : "IT"}</h2>
     <p className="hint">Messages are shared with the requester and IT. Refresh to check for replies.</p>
     {messages.length ? <ul className="notes conversation-thread">{messages.map((m) => <li key={m.id} className={`message message-${m.senderKind}`}>
-      <span className="who">{m.author} · {{ staff: "IT", requester: "Requester", system: "Notification" }[m.senderKind]}</span>
+      <span className="who">{m.author}, {{ staff: "IT", requester: "Requester", system: "Notification" }[m.senderKind]}</span>
       <time className="hint" dateTime={m.createdAt}>{new Date(m.createdAt).toLocaleString()}</time>
       <p>{m.body}</p>
       <div className="attachment-list">{attachments.filter(a => a.messageId === m.id).map(a => <SupportImageView key={a.id} attachment={a} />)}</div>

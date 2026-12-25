@@ -160,8 +160,7 @@ export function TreeEditor({
       </dialog>
       <header className="desk-head">
         <div>
-          <p className="label">Question editor</p>
-          <h1 className="col-title">Change what Resolve asks, without changing the app.</h1>
+          <h1 className="col-title">Questions</h1>
           <p className="hint">
             {tree?.status === "draft" ? "You're editing a draft. Nothing here reaches anyone until you publish it." : "Published and archived questions are read-only. Open a draft to make changes."}
           </p>
@@ -175,7 +174,7 @@ export function TreeEditor({
           </label>
           {tree ? (
             <span className={`draft-chip is-${tree.status}`}>
-              v{tree.version} · {tree.status}
+              v{tree.version} {tree.status}
             </span>
           ) : null}
         </div>
@@ -233,12 +232,12 @@ export function TreeEditor({
           <aside className="editor-side">
             <div className="cardlet"><label className="field"><span className="label">Version history</span>
               <select aria-label="Version history" value={tree.id} disabled={busy} onChange={e => { if (confirmLeave()) void run(() => api.getTree(e.target.value)); }}>
-                {versions.map(v => <option key={v.id} value={v.id}>v{v.version} · {v.status} · {new Date(v.publishedAt ?? v.createdAt).toLocaleDateString()}</option>)}
+                {versions.map(v => <option key={v.id} value={v.id}>v{v.version} {v.status}, {new Date(v.publishedAt ?? v.createdAt).toLocaleDateString()}</option>)}
               </select></label><p className="hint">Published and archived versions are read-only.</p>
             </div>
             <details className="cardlet"><summary>Recent admin activity</summary>
               {audit.length ? <ul className="notes">{audit.map(a => <li key={a.id}><span className="who">{a.actor}</span>
-                <p>{a.action.replaceAll("_", " ")} · {a.target}</p><time dateTime={a.createdAt}>{new Date(a.createdAt).toLocaleString()}</time></li>)}</ul> : <p>No activity recorded yet.</p>}
+                <p>{a.action.replaceAll("_", " ")}: {a.target}</p><time dateTime={a.createdAt}>{new Date(a.createdAt).toLocaleString()}</time></li>)}</ul> : <p>No activity recorded yet.</p>}
             </details>
             <div className="cardlet">
               <p className="label">The flow</p>

@@ -118,12 +118,12 @@ export function TicketPanel({
         <header className="panel-head">
           <div>
             <p className="label">
-              {ticket ? `${ticket.reference} · ${ticket.categoryLabel} · from ${ticket.requester}` : "IT desk · Ticket detail"}
+              {ticket ? `${ticket.reference}, ${ticket.categoryLabel} from ${ticket.requester}` : "Ticket"}
             </p>
             <h2 id="ticket-panel-title" className="col-title panel-title">
               {ticket?.subject ?? (loadError ? "This ticket could not be opened." : "Opening ticket…")}
             </h2>
-            {ticket ? <p className="ticket-workflow" role="status"><span className={`badge status-${ticket.status}`}>{ticket.status.replaceAll("_", " ")}</span> · {ticket.assignee ?? "Unassigned"}{ticket.status === "waiting" ? " · IT is waiting on the requester" : ticket.status === "needs_review" ? " · Requester replied; IT needs to review" : ""}</p> : null}
+            {ticket ? <p className="ticket-workflow" role="status"><span className={`badge status-${ticket.status}`}>{ticket.status.replaceAll("_", " ")}</span> <span>{ticket.assignee ?? "Unassigned"}{ticket.status === "waiting" ? ". IT is waiting on the requester." : ticket.status === "needs_review" ? ". The requester replied and IT needs to review it." : ""}</span></p> : null}
           </div>
           <button ref={closeRef} className="btn btn-plain btn-sm" onClick={onClose} aria-label="Close ticket detail">
             <Icon name="close" size={15} />
@@ -140,8 +140,8 @@ export function TicketPanel({
         ) : (
           <div className="panel-body" tabIndex={0} role="region" aria-label="Ticket content">
           <div className="panel-main">
-            <div className="panel-next-action"><p className="hlabel">Next action</p><p>{ticket.status === "resolved" ? "Resolved · retained for reference." : ticket.status === "waiting" ? "Waiting on the requester. Resume work when you are ready to continue." : ticket.status === "needs_review" ? "Review the requester’s reply, then continue troubleshooting or resolve the request." : !ticket.assigneeId ? "Assign this request before taking ownership of the next step." : "Review the findings and attempted steps, then reply to the requester."}</p>
-              {ticket.messages.filter(m => m.senderKind === "requester").length ? <p className="hint">Latest requester reply · {new Date(ticket.messages.filter(m => m.senderKind === "requester").at(-1)!.createdAt).toLocaleString()}</p> : null}
+            <div className="panel-next-action"><p className="hlabel">Next action</p><p>{ticket.status === "resolved" ? "Resolved. Retained for reference." : ticket.status === "waiting" ? "Waiting on the requester. Resume work when you are ready to continue." : ticket.status === "needs_review" ? "Review the requester’s reply, then continue troubleshooting or resolve the request." : !ticket.assigneeId ? "Assign this request before taking ownership of the next step." : "Review the findings and attempted steps, then reply to the requester."}</p>
+              {ticket.messages.filter(m => m.senderKind === "requester").length ? <p className="hint">Latest requester reply: {new Date(ticket.messages.filter(m => m.senderKind === "requester").at(-1)!.createdAt).toLocaleString()}</p> : null}
             </div>
             <section>
               <p className="hlabel">In their words</p>
@@ -169,11 +169,11 @@ export function TicketPanel({
             </section>
 
             <Conversation ticketId={ticket.id} messages={ticket.messages} resolved={ticket.status === "resolved"} staff disabled={busy} requester={ticket.requester} status={ticket.status} unassigned={!ticket.assigneeId}
-              onSend={(body, wait, images) => act(() => api.sendTicketMessage(ticket.id, body, wait, images), wait ? "Sent · waiting for requester." : "Message sent.")} />
+              onSend={(body, wait, images) => act(() => api.sendTicketMessage(ticket.id, body, wait, images), wait ? "Sent. Waiting for requester." : "Message sent.")} />
             <button className="btn" disabled={busy} onClick={() => void Promise.all([load(), onChanged()])}>Refresh conversation</button>
 
             <section>
-              <p className="hlabel">Internal notes · IT only</p>
+              <p className="hlabel">Internal notes (IT only)</p>
               {ticket.notes.length ? (
                 <ul className="notes">
                   {ticket.notes.map((n, i) => (
