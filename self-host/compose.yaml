@@ -16,7 +16,7 @@ services:
 
   # The job queue: confirmations, follow-ups on unattended tickets, nightly clean-up.
   relay:
-    image: ghcr.io/amgazal/relay:1.1.0
+    image: ghcr.io/amgazal/relay:1.2.0
     depends_on: {db: {condition: service_healthy}}
     environment:
       RELAY_DATABASE_URL: postgres://relay:${RELAY_DB_PASSWORD}@db:5432/relay
