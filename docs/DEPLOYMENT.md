@@ -11,7 +11,7 @@ Without Supabase browser configuration, the frontend uses the in-memory demo ada
 
 ## Independent Relay staging
 
-Use the [Relay staging procedure](RELAY.md#phase-13-independent-staging) for a synthetic project, two separate backend processes and a separate static site. Keep the production Pages workflow, domain, GitHub settings and Supabase project unchanged. Obtain approval before provisioning, credential access, publication or hosted tests.
+Use the [Relay staging procedure](RELAY_WITH_SUPABASE.md#phase-13-independent-staging) for a synthetic project, two separate backend processes and a separate static site. Keep the production Pages workflow, domain, GitHub settings and Supabase project unchanged. Obtain approval before provisioning, credential access, publication or hosted tests.
 
 Use a clean staging-only checkout with no existing linked project or local environment files. Verify the CLI project reference and the dry run against the entire supabase/migrations directory before applying changes. Check the final relay_service_roles migration and confirm the Data API excludes private and relay_infra. Enable Auth for the synthetic requester and set the site URL to the staging origin.
 
@@ -207,4 +207,4 @@ Initial screenshots are normalized locally and uploaded only after the normal es
 
 ## Ticket notifications
 
-Apply the outbox, staff-queue and restricted service-role migrations through 20261211000100. Provision separate publisher and receiver logins and run the server-side publisher and receiver alongside the existing deployment. See [Relay setup and recovery](RELAY.md).
+Apply the outbox, staff-queue and restricted service-role migrations through 20261211000100. Provision separate publisher and receiver logins and run the server-side publisher and receiver alongside the existing deployment. See [Relay setup and recovery](RELAY_WITH_SUPABASE.md).

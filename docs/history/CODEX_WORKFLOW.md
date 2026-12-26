@@ -7,7 +7,7 @@ Resolve is a good candidate for Codex because the repository has explicit contra
 Open the repository in Codex CLI or the IDE extension and start with:
 
 ```text
-Read AGENTS.md, README.md, and DEPLOYMENT.md first.
+Read AGENTS.md, README.md, and docs/DEPLOYMENT.md first.
 Inspect the current implementation before editing.
 For any requested change, preserve the server-owned authorization and diagnostic traversal model.
 Run npm run check after frontend/TypeScript changes.

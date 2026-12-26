@@ -1,6 +1,6 @@
 # Relay with Supabase
 
-> Running Resolve yourself? You don't need this page. The [self-hosted server](docs/SELF_HOSTING.md) submits and collects its own jobs. This describes the earlier setup, where Resolve's data lives in Supabase and Relay delivers signed webhooks.
+> Running Resolve yourself? You don't need this page. The [self-hosted server](SELF_HOSTING.md) submits and collects its own jobs. This describes the earlier setup, where Resolve's data lives in Supabase and Relay delivers signed webhooks.
 
 When a requester escalates a diagnostic session, the existing authorized Supabase RPC creates the ticket and its audit history. The requester already has a conversation for following progress. A durable system message in that thread acknowledges arrival at the IT desk, without emailing personal data or requiring a new inbox. This integration runs in live Supabase mode. The static Vite demo keeps its in-memory adapter.
 

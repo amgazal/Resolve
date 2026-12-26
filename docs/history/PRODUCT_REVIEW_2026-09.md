@@ -153,7 +153,7 @@ Verification/docs: image fixtures/unit tests, mock workflow tests, pgTAP/integra
 
 # Resolve verification checklist
 
-Use this checklist when reviewing a release. The checklist describes checks to run; the dated section below records this review. Backend setup and database commands are in [DEPLOYMENT.md](./DEPLOYMENT.md).
+Use this checklist when reviewing a release. The checklist describes checks to run; the dated section below records this review. Backend setup and database commands are in [DEPLOYMENT.md](../DEPLOYMENT.md).
 
 ## Automated checks
 
@@ -164,7 +164,7 @@ npm audit
 npm run test:browser
 ```
 
-`npm run check` runs TypeScript checking, Vitest, and the production build. The [mock API tests](./src/api/mockApi.test.ts) cover role restrictions, invalid answers, session retrieval, ordered and immutable troubleshooting attempts, abandonment, premature escalation, draft cloning, and cycle rejection.
+`npm run check` runs TypeScript checking, Vitest, and the production build. The [mock API tests](../../src/api/mockApi.test.ts) cover role restrictions, invalid answers, session retrieval, ordered and immutable troubleshooting attempts, abandonment, premature escalation, draft cloning, and cycle rejection.
 
 With the local Supabase database running:
 
@@ -175,7 +175,7 @@ npm run test:integration
 npm run test:browser:live
 ```
 
-The [pgTAP suite](./supabase/tests/database/schema_security_test.sql) checks policy structure, security-invoker views, cross-tree and cross-organization integrity, and resolution timestamps. These tests do not replace checks made through authenticated clients with different roles.
+The [pgTAP suite](../../supabase/tests/database/schema_security_test.sql) checks policy structure, security-invoker views, cross-tree and cross-organization integrity, and resolution timestamps. These tests do not replace checks made through authenticated clients with different roles.
 
 Record the tested revision and results when reviewing a release. If the local database stack is unavailable, report database checks as not run.
 
