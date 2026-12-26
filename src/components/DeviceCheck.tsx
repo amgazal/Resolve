@@ -16,7 +16,7 @@ export function DeviceCheckPanel({ check, onResult, diagnosisKey, reportedDevice
   }
   return (
     <section className="cardlet check" aria-labelledby="check-title">
-      <h3 className="check-title" id="check-title">Check this device</h3>
+      <h2 className="check-title" id="check-title">Check this device</h2>
       <p className="hint">Tests the connection, clock and browser on the {reportedDevice ? "device you're using now" : "device in front of you"}. It takes a few seconds.</p>
       <button className="btn" onClick={() => void run()} disabled={running}>{running ? "Checking…" : check ? "Check again" : "Run the check"}</button>
       <div role="status">

@@ -32,14 +32,14 @@ export function PhoneSteps({ diagnosisKey, os }: { diagnosisKey: string; os: str
   if (!Object.hasOwn(DIAGNOSES, diagnosisKey)) return null;
   return (
     <section className="cardlet phone" aria-labelledby="phone-title">
-      <h3 className="check-title" id="phone-title">Keep these steps on your phone</h3>
+      <h2 className="check-title" id="phone-title">Keep these steps on your phone</h2>
       <p className="hint">Handy if a step disconnects or restarts this device.</p>
       <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide the code" : "Show a code to scan"}</button>
       {open ? <>
         <svg className="qr" viewBox={`-4 -4 ${code.size + 8} ${code.size + 8}`} role="img" aria-label="QR code that opens these steps" shapeRendering="crispEdges">
           <rect x="-4" y="-4" width={code.size + 8} height={code.size + 8} fill="#fff" /><path d={code.path} fill="#16211D" />
         </svg>
-        <p className="hint">It opens only the steps. Your report stays here. <a href={link} target="_blank" rel="noopener noreferrer">Open them in a new tab</a></p>
+        <p className="hint">It opens only the steps. Your report stays here. <a href={link} target="_blank" rel="noopener noreferrer">Open the steps in a new tab</a></p>
       </> : null}
     </section>
   );

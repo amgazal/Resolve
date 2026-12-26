@@ -50,7 +50,7 @@ test('the phone link opens only the steps', async ({ page, context }) => {
   await reachFix(page);
   await page.getByRole('button', { name: 'Show a code to scan' }).click();
   await expect(page.getByRole('img', { name: 'QR code that opens these steps' })).toBeVisible();
-  const link = await page.getByRole('link', { name: 'Open them in a new tab' }).getAttribute('href');
+  const link = await page.getByRole('link', { name: 'Open the steps in a new tab' }).getAttribute('href');
   expect(link).toMatch(/#\/steps\/dns\/macOS$/);
   const phone = await context.newPage();
   await phone.setViewportSize({ width: 390, height: 844 });

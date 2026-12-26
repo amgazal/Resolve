@@ -476,9 +476,9 @@ export default function App() {
       </main>
 
       {!usingLiveBackend && profile ? (
-        <p className="demo-flag">
+        <footer className="demo-flag">
           Demo. The people and tickets are examples, and changes reset when you reload.
-        </p>
+        </footer>
       ) : null}
 
       {toast ? <div className="toast" role="status">{toast}</div> : null}
