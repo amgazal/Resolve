@@ -4,6 +4,7 @@ import { api } from "@/api";
 import { TicketPanel } from "./TicketPanel";
 import { PatternAlert } from "./PatternAlert";
 import { findPatterns } from "./patterns";
+import { useQuietRefresh } from "@/support/useQuietRefresh";
 
 const STATUS_LABEL: Record<string, string> = {
   new: "New", assigned: "Assigned", waiting: "Waiting",
@@ -34,6 +35,7 @@ export function ITDesk({
 
   const [filter, setFilter] = useState("all");
   const closePanel = useCallback(() => setOpenId(null), []);
+  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const generation = useRef(0);
@@ -52,6 +54,12 @@ export function ITDesk({
     }
   }, []);
 
+  useQuietRefresh(async () => {
+    const request = generation.current;
+    const [t, s] = await Promise.all([api.getTickets(), api.getStats()]);
+    if (request === generation.current) { setTickets(t); setStats(s); }
+  }, loading || loadError);
+
   useEffect(() => { void refresh(); return () => { generation.current++; }; }, [refresh]);
 
   if (loadError) return <div className="empty" role="alert">
@@ -69,7 +77,13 @@ export function ITDesk({
     { id: "needs_review", label: "Needs review", rows: tickets.filter(t => t.status === "needs_review") },
     { id: "waiting", label: "Waiting", rows: tickets.filter(t => t.status === "waiting") },
   ];
-  const ordered = [...(chosen ? tickets.filter(t => chosen.ids.includes(t.id)) : filters.find(f => f.id === filter)?.rows ?? tickets)].sort((a, b) =>
+  // Every word has to match something, so "maya wifi" finds Maya's Wi-Fi ticket.
+  const words = query.toLowerCase().replace(/-/g, "").split(/\s+/).filter(Boolean);
+  const matches = (t: TicketRow) => {
+    const text = [t.reference, t.requester, t.subject, t.categoryLabel, t.diagnosisLabel, t.assignee, STATUS_LABEL[t.status]].join(" ").toLowerCase().replace(/-/g, "");
+    return words.every(word => text.includes(word));
+  };
+  const ordered = (chosen ? tickets.filter(t => chosen.ids.includes(t.id)) : filters.find(f => f.id === filter)?.rows ?? tickets).filter(matches).sort((a, b) =>
     Number(a.status === "resolved") - Number(b.status === "resolved") ||
     Number(b.status === "needs_review") - Number(a.status === "needs_review") ||
     (PRIORITY_RANK[a.priority] ?? 3) - (PRIORITY_RANK[b.priority] ?? 3) ||
@@ -101,6 +115,8 @@ export function ITDesk({
       {patterns.map(p => <PatternAlert key={p.label + p.ids.length} pattern={p} selected={chosen === p}
         onSelect={() => setFilter(chosen === p ? "all" : `pattern:${p.label}`)} onError={onError}
         onSent={count => { flash(`Update sent to ${count} people`); void refresh(); }} />)}
+      <div className="field desk-search"><label htmlFor="ticket-search">Find a ticket</label>
+        <input id="ticket-search" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name, reference or problem" /></div>
       <div className="desk-tools"><div className="queue-filters" role="group" aria-label="Filter queue">{filters.map(f =>
         <button key={f.id} className="btn" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>{f.label} ({f.rows.length})</button>)}</div>
       <button className="btn" disabled={loading} onClick={() => void refresh()}>{loading ? "Refreshing…" : "Refresh queue"}</button></div>
@@ -108,8 +124,9 @@ export function ITDesk({
         <div className="tablecard">
           {ordered.length === 0 ? (
             <div className="empty">
-              <p className="said">Nothing waiting.</p>
-              <p className="hint">New requests land here the moment somebody sends one.</p>
+              {words.length ? <><p className="said">No ticket here matches “{query.trim()}”.</p>
+                <button className="btn" onClick={() => { setQuery(""); setFilter("all"); }}>Show all tickets</button></>
+                : <><p className="said">Nothing waiting.</p><p className="hint">New requests appear here within half a minute.</p></>}
             </div>
           ) : (
             <>

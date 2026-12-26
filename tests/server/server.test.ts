@@ -177,6 +177,8 @@ test("sessions, forged requests and guessing", async () => {
   for (const path of ["getTickets", "getCatalog"]) await assert.rejects(guest.call(path), { status: 401 });
   assert.equal((await sam.send("POST", "/api/call/getTickets", [], { Origin: "https://evil.test" })).status, 403);
   assert.equal((await fetch(base + "/api/call/getTickets", { method: "POST", headers: { Cookie: sam.cookie, "Content-Type": "application/json" }, body: "[]" })).status, 403);
+  assert.equal((await sam.send("POST", "/api/call/getTickets", [], { Origin: "null" })).status, 403);
+  assert.equal((await fetch(base + "/%E0%A4%A")).status, 400);
   for (const bad of ["constructor", "toString", "__proto__", "getProfile"]) assert.equal((await sam.send("POST", `/api/call/${bad}`, [])).status, 404);
   assert.equal((await guest.send("GET", "/../package.json")).status === 200 && false, false);
   assert.equal((await guest.send("GET", "/..%2fpackage.json")).status, 404);

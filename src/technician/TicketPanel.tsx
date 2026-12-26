@@ -4,6 +4,7 @@ import { api } from "@/api";
 import { Icon } from "@/components/Icon";
 import { Conversation } from "@/components/Conversation";
 import { Trail } from "@/components/Trail";
+import { useQuietRefresh } from "@/support/useQuietRefresh";
 
 export function TicketPanel({
   ticketId, onClose, onChanged, flash, onError,
@@ -41,6 +42,11 @@ export function TicketPanel({
   }, [ticketId, onError]);
 
   useEffect(() => { mounted.current = true; void load(); return () => { mounted.current = false; loadGeneration.current++; }; }, [load]);
+  useQuietRefresh(async () => {
+    const generation = loadGeneration.current;
+    const value = await api.getTicket(ticketId);
+    if (mounted.current && !actionLock.current && generation === loadGeneration.current) setTicket(value);
+  }, busy || !ticket);
   useEffect(() => { api.getAssignableStaff().then(setStaff).catch(() => setStaff([])); }, []);
 
   useEffect(() => {

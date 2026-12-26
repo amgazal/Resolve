@@ -4,6 +4,7 @@ import type { RequesterTicket, RequesterTicketDetail } from "@/types";
 import { ImageDraft, type ImageDraftState } from "./ImageDraft";
 import { requestGroups, requesterStatus } from "@/api/requesterPresentation";
 import { Conversation } from "./Conversation";
+import { useQuietRefresh } from "@/support/useQuietRefresh";
 
 export function MyRequests({ initialSelected = null, pendingImages }: { initialSelected?: string | null; pendingImages?: { ticketId: string; draft: ImageDraftState; retry: () => Promise<boolean> } }) {
   const [tickets, setTickets] = useState<RequesterTicket[]>([]);
@@ -34,6 +35,11 @@ export function MyRequests({ initialSelected = null, pendingImages }: { initialS
     catch (e) { if (request === generation.current) setError((e as Error).message); }
     finally { if (request === generation.current) setLoading(false); }
   }, [selected]);
+  useQuietRefresh(async () => {
+    const request = generation.current;
+    const [rows, value] = await Promise.all([api.getMyTickets(), selected ? api.getMyTicket(selected) : null]);
+    if (request === generation.current) { setTickets(rows); setDetail(value); }
+  }, loading || sending);
   useEffect(() => { void refresh(); return () => { generation.current++; }; }, [refresh]);
   return <div className="requests">
     <header className="desk-head"><div><h1 className="col-title">My requests</h1></div>

@@ -178,8 +178,10 @@ export const supabaseApi: Api = {
     const { data, error } = await db()
       .from("ticket_queue")
       .select("*")
+      // Open tickets come first, so a busy week can't push an old one off the list.
+      .order("status")
       .order("created_at", { ascending: false })
-      .limit(200);
+      .limit(500);
     if (error) readable(error);
     return data.map((t) => ({
       id: t.id, reference: t.reference, requester: t.requester_name, assignee: t.assignee_name, assigneeId: t.assignee_id,

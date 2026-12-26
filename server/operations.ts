@@ -55,7 +55,8 @@ export const operations: Operations = {
   },
 
   async getTickets(tx) {
-    return (await tx`select * from ticket_queue order by created_at desc limit 200`).map(ticketRow);
+    // Open tickets come first, so a busy week can't push an old one off the list.
+    return (await tx`select * from ticket_queue order by status='resolved', created_at desc limit 500`).map(ticketRow);
   },
   async getTicket(tx, id) {
     const [t] = await tx`select * from ticket_queue where id=${id}`;

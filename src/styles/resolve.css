@@ -305,6 +305,7 @@ body { margin: 0; min-width: 320px; }
 .tile { display: grid; }
 .tile-v { font-size: 30px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .tile-k { color: var(--ink-3); font-size: 15px; }
+.desk-search { max-width: 440px; margin-top: 24px; }
 .desk-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin: 24px 0 16px; }
 .queue-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
 .queue-filters .btn[aria-pressed="true"], .pattern .btn[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }

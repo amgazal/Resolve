@@ -69,6 +69,26 @@ test('technician modal traps focus, accepts a note, resolves and restores focus'
   await expect(opener).toBeFocused();
 });
 
+test('technician finds a ticket by name and problem, and new activity appears without a refresh', async ({ page }) => {
+  await page.clock.install();
+  await enter(page, 'IT Technician');
+  await page.clock.runFor(1000);
+  const rows = page.getByRole('button', { name: /^Open RSV/ });
+  await expect(rows).toHaveCount(7);
+  await page.getByLabel('Find a ticket').fill('maya wifi');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveText('Maya Okafor');
+  await page.getByLabel('Find a ticket').fill('nothing like this');
+  await expect(page.getByText('No ticket here matches')).toBeVisible();
+  await accessible(page);
+  await page.getByRole('button', { name: 'Show all tickets' }).click();
+  await expect(rows).toHaveCount(7);
+  await page.getByLabel('Find a ticket').fill('2486');
+  await expect(rows).toHaveCount(1);
+  await page.clock.runFor(31_000);
+  await expect(rows).toHaveCount(1);
+});
+
 test('admin retains local answer edits, guards navigation and confirms deletion', async ({ page }) => {
   await enter(page, 'Administrator');
   const answer = page.getByLabel('Answer text').first();

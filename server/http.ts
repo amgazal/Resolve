@@ -50,7 +50,7 @@ export function serve({ sql, files, setupCode, trustProxy, jobsHealthy, log }: S
     if (req.method !== "GET") {
       // Another site can make a browser send a request here, but not with this origin.
       const origin = req.headers.origin;
-      if (!origin || new URL(origin).host !== req.headers.host) throw new Problem(403, "This request came from another site.");
+      if (!origin || !URL.canParse(origin) || new URL(origin).host !== req.headers.host) throw new Problem(403, "This request came from another site.");
     }
     const session = cookie(req);
     if (route === "GET /api/session") {
@@ -136,7 +136,9 @@ export function serve({ sql, files, setupCode, trustProxy, jobsHealthy, log }: S
 
   async function page(req: IncomingMessage, res: ServerResponse, url: URL) {
     if (req.method !== "GET" && req.method !== "HEAD") throw new Problem(405, UNEXPECTED);
-    let file = path.join(files, path.normalize(decodeURIComponent(url.pathname)));
+    let name: string;
+    try { name = decodeURIComponent(url.pathname); } catch { throw new Problem(400, UNEXPECTED); }
+    let file = path.join(files, path.normalize(name));
     if (!file.startsWith(files + path.sep) || !(await stat(file).catch(() => null))?.isFile()) {
       if (path.extname(url.pathname)) return void res.writeHead(404).end();
       file = path.join(files, "index.html");
@@ -154,6 +156,7 @@ export function serve({ sql, files, setupCode, trustProxy, jobsHealthy, log }: S
     res.setHeader("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     if (secure(req)) res.setHeader("Strict-Transport-Security", "max-age=31536000");
     try {
+      if (!URL.canParse(req.url ?? "/", "http://resolve")) throw new Problem(400, UNEXPECTED);
       const url = new URL(req.url ?? "/", "http://resolve");
       if (url.pathname === "/healthz") return send(res, 200, { status: "alive" });
       if (url.pathname === "/readyz") {
