@@ -16,8 +16,7 @@ services:
 
   # The job queue: confirmations, follow-ups on unattended tickets, nightly clean-up.
   relay:
-    image: relay:resolve
-    build: {context: "https://github.com/amgazal/relay-queue.git#21c9f0e49b64f447f2f00a4f848fe3381fd4e63c", target: api}
+    image: ghcr.io/amgazal/relay:1.1.0
     depends_on: {db: {condition: service_healthy}}
     environment:
       RELAY_DATABASE_URL: postgres://relay:${RELAY_DB_PASSWORD}@db:5432/relay
