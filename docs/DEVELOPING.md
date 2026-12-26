@@ -7,7 +7,7 @@ The details behind the [README](../README.md).
 - **Postgres controls the diagnostic flow.** The browser submits an option ID. Database functions verify that it belongs to the current question, record the answer, and return the session state. Troubleshooting results must be recorded in order and cannot be overwritten.
 - **Authorization lives in the database.** The server or Supabase Auth identifies the user; PostgreSQL row-level security and function checks enforce roles and organization boundaries. Ticket updates and internal notes use explicit RPCs. The Data API views use `security_invoker` to respect the underlying policies. Private policy helpers are outside the exposed schema; explicit grants restrict direct authoring to draft fields. Server-side text limits reject oversized input without truncating it.
 - **Question trees are versioned.** Editing creates or reopens a draft. Publishing rejects missing roots, unanswered questions, unreachable nodes, and cycles, then archives the previous version. Existing sessions keep their original tree.
-- **Three backends share a TypeScript contract.** Resolve's own server, Supabase and the in-memory demo implement the same [`Api` interface](src/types.ts). Vitest exercises the mock adapter's workflow rules independently of the React interface.
+- **Three backends share a TypeScript contract.** Resolve's own server, Supabase and the in-memory demo implement the same [`Api` interface](../src/types.ts). Vitest exercises the mock adapter's workflow rules independently of the React interface.
 - **Live sessions resume from the backend.** The app saves the unfinished diagnostic session's ID locally and fetches its state from Postgres after refresh.
 - **No ticket is lost to the queue.** Creating a ticket also writes an outbox row in the same transaction. A publisher turns rows into Relay jobs using the event ID as the idempotency key, so a crash can repeat a submission but not lose or double it.
 - **The interface accounts for keyboard and mobile use.** Text contrast is checked at WCAG AAA (7:1) in the browser tests. The ticket dialog implements focus trapping, focus restoration, and Escape-to-close. Small screens use queue cards, and animations respect reduced-motion preferences.
@@ -25,7 +25,7 @@ Open the local URL printed by Vite. With the Supabase browser variables unset, c
 
 Demo data, edits, and sessions reset on reload. Queue metrics and example accounts in this mode are fixtures.
 
-To use Supabase instead of the self-hosted server, follow the [deployment guide](DEPLOYMENT.md) to apply the database schema, seed the catalog, and create accounts. Then copy [`.env.example`](.env.example) to `.env`, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, and restart Vite. Keep privileged seed keys out of all `VITE_*` variables.
+To use Supabase instead of the self-hosted server, follow the [deployment guide](DEPLOYMENT.md) to apply the database schema, seed the catalog, and create accounts. Then copy [`.env.example`](../.env.example) to `.env`, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, and restart Vite. Keep privileged seed keys out of all `VITE_*` variables.
 
 ## Checks and deployment
 
@@ -37,7 +37,7 @@ npm run test:browser
 npm run test:paths
 ```
 
-`npm run check` runs TypeScript checking, Vitest, and a production build. The small Playwright suite checks demo journeys, modal keyboard behavior, unsaved edits, axe findings, and overflow at 320–1440px using a `/Resolve/` base path. The [database tests](supabase/tests/database/schema_security_test.sql) cover policy structure, view configuration, cross-tree and cross-organization constraints, and resolution timestamps. See [DEPLOYMENT.md](DEPLOYMENT.md) for local database checks and GitHub Pages setup, and [FINAL_REVIEW.md](history/PRODUCT_REVIEW_2026-09.md) for manual verification steps.
+`npm run check` runs TypeScript checking, Vitest, and a production build. The small Playwright suite checks demo journeys, modal keyboard behavior, unsaved edits, axe findings, and overflow at 320–1440px using a `/Resolve/` base path. The [database tests](../supabase/tests/database/schema_security_test.sql) cover policy structure, view configuration, cross-tree and cross-organization constraints, and resolution timestamps. See [DEPLOYMENT.md](DEPLOYMENT.md) for local database checks and GitHub Pages setup, and [FINAL_REVIEW.md](history/PRODUCT_REVIEW_2026-09.md) for manual verification steps.
 
 `npm run test:server` checks the self-hosted server against real PostgreSQL and Relay. `npm run test:self-host` drives a fresh installation in a browser, from the setup code to a confirmed ticket, and CI runs it against the Docker images.
 
