@@ -303,5 +303,12 @@ select ok(not has_function_privilege('authenticated', 'private.send_public_messa
 select ok((select not public from storage.buckets where id = 'ticket-attachments'), 'image bucket is private');
 select ok((select file_size_limit = 5242880 and allowed_mime_types = array['image/png'] from storage.buckets where id = 'ticket-attachments'), 'bucket enforces normalized type and size');
 
+select ok(
+  not has_function_privilege('anon', 'public.resolve_ticket(uuid,text)', 'execute')
+    and not has_function_privilege('anon', 'public.get_ticket_fixes(uuid)', 'execute')
+    and not has_function_privilege('anon', 'public.what_works()', 'execute'),
+  'fixes and results are closed to visitors'
+);
+
 select * from finish();
 rollback;

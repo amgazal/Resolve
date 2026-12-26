@@ -18,7 +18,7 @@ import { sentenceFor, UNEXPECTED } from "./errors";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type {
   Api, AssignableStaff, Catalog, DiagnosisSummary, EditableTree, Profile, QueueStats,
-  SavedRoute, SessionState, TicketDetail, TicketRow, RequesterTicket, RequesterTicketDetail, TreeValidation,
+  SavedRoute, SessionState, TicketDetail, WhatWorks, TicketRow, RequesterTicket, RequesterTicketDetail, TreeValidation,
 } from "@/types";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
@@ -195,13 +195,14 @@ export const supabaseApi: Api = {
     const { data: t, error } = await db().from("ticket_queue").select("*").eq("id", id).single();
     if (error) readable(error);
 
-    const [notes, session, messages, pathSaved] = await Promise.all([
+    const [notes, session, messages, pathSaved, fixes] = await Promise.all([
       db().from("ticket_notes")
         .select("body, created_at, users(full_name)")
         .eq("ticket_id", id).order("created_at"),
       rpc<SessionState>("get_session_state", { p_session_id: t.session_id }),
       db().from("ticket_messages").select("id, sender_name, sender_kind, body, created_at").eq("ticket_id", id).order("created_at").order("id"),
       rpc<boolean>("ticket_path_saved", { p_ticket_id: id }),
+      rpc<Pick<TicketDetail, "resolution" | "pastFixes">>("get_ticket_fixes", { p_ticket_id: id }),
     ]);
 
     if (notes.error) readable(notes.error);
@@ -224,6 +225,7 @@ export const supabaseApi: Api = {
         createdAt: n.created_at,
       })),
       pathSaved,
+      ...fixes,
     };
   },
 
@@ -240,6 +242,8 @@ export const supabaseApi: Api = {
     });
   },
 
+  resolveTicket: (id, fix) => rpc("resolve_ticket", { p_ticket_id: id, p_resolution: fix }),
+
   async addNote(ticketId, body) {
     const cleanBody = body.trim();
     if (!cleanBody) throw new Error("Write a note before adding it");
@@ -248,6 +252,7 @@ export const supabaseApi: Api = {
   },
 
   getStats: () => rpc<QueueStats>("queue_stats"),
+  getWhatWorks: () => rpc<WhatWorks>("what_works"),
 
   getRoutes: () => rpc<SavedRoute[]>("get_path_library"),
 

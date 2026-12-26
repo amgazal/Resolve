@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { QueueStats, SavedRoute, TicketRow } from "@/types";
+import type { QueueStats, SavedRoute, TicketRow, WhatWorks as Works } from "@/types";
 import { api } from "@/api";
 import { TicketPanel } from "./TicketPanel";
 import { PatternAlert } from "./PatternAlert";
+import { WhatWorks } from "./WhatWorks";
 import { findPatterns } from "./patterns";
 import { useQuietRefresh } from "@/support/useQuietRefresh";
 
@@ -31,6 +32,7 @@ export function ITDesk({
   const [tickets, setTickets] = useState<TicketRow[] | null>(null);
   const [stats, setStats] = useState<QueueStats | null>(null);
   const [routes, setRoutes] = useState<SavedRoute[]>([]);
+  const [works, setWorks] = useState<Works | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
   const [filter, setFilter] = useState("all");
@@ -44,9 +46,9 @@ export function ITDesk({
     setLoading(true);
     setLoadError(false);
     try {
-      const [t, s, r] = await Promise.all([api.getTickets(), api.getStats(), api.getRoutes()]);
+      const [t, s, r, w] = await Promise.all([api.getTickets(), api.getStats(), api.getRoutes(), api.getWhatWorks()]);
       if (request !== generation.current) return;
-      setTickets(t); setStats(s); setRoutes(r);
+      setTickets(t); setStats(s); setRoutes(r); setWorks(w);
     } catch {
       if (request === generation.current) setLoadError(true);
     } finally {
@@ -204,6 +206,8 @@ export function ITDesk({
           </ul>
         </aside>
       </div>
+
+      {works ? <WhatWorks works={works} /> : null}
 
       {openId ? (
         <TicketPanel

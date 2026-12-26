@@ -69,12 +69,34 @@ test('technician modal traps focus, accepts a note, resolves and restores focus'
   await expect(opener).toBeFocused();
 });
 
+test('what fixed a ticket reaches the requester and the next technician', async ({ page }) => {
+  await enter(page, 'IT Technician');
+  await page.getByRole('button', { name: /from Maya Okafor/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'What fixed this before' })).toBeVisible();
+  await expect(dialog.getByText(/third-floor access point/)).toBeVisible();
+  await dialog.getByLabel('What fixed it?').fill('Moved the third floor to a working access point.');
+  await accessible(page);
+  await dialog.getByRole('button', { name: 'Mark resolved' }).click();
+  await expect(dialog.locator('.fixed-it')).toContainText('Moved the third floor');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /from Samir Haddad/ }).click();
+  await expect(dialog.locator('.past-fix').first()).toHaveText('Moved the third floor to a working access point.');
+  await page.keyboard.press('Escape');
+  const works = page.getByRole('region', { name: 'What works' });
+  await works.locator('summary').first().click();
+  await expect(works.getByText(/Fixed it for \d+ of \d+ who tried/).first()).toBeVisible();
+  await accessible(page);
+  await page.setViewportSize({ width: 320, height: 720 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 test('technician finds a ticket by name and problem, and new activity appears without a refresh', async ({ page }) => {
   await page.clock.install();
   await enter(page, 'IT Technician');
   await page.clock.runFor(1000);
   const rows = page.getByRole('button', { name: /^Open RSV/ });
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(9);
   await page.getByLabel('Find a ticket').fill('maya wifi');
   await expect(rows).toHaveCount(1);
   await expect(rows).toHaveText('Maya Okafor');
@@ -82,7 +104,7 @@ test('technician finds a ticket by name and problem, and new activity appears wi
   await expect(page.getByText('No ticket here matches')).toBeVisible();
   await accessible(page);
   await page.getByRole('button', { name: 'Show all tickets' }).click();
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(9);
   await page.getByLabel('Find a ticket').fill('2486');
   await expect(rows).toHaveCount(1);
   await page.clock.runFor(31_000);

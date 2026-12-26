@@ -18,6 +18,7 @@ export function TicketPanel({
   const [ticket, setTicket] = useState<TicketDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
+  const [fixDraft, setFixDraft] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [staff, setStaff] = useState<AssignableStaff[]>([]);
   const [busy, setBusy] = useState(false);
@@ -174,6 +175,15 @@ export function TicketPanel({
               </ul>
             </section>
 
+            {ticket.status === "resolved" ? null : ticket.pastFixes.length ? <section aria-labelledby="past-fixes">
+              <h3 className="hlabel" id="past-fixes">What fixed this before</h3>
+              <ul className="notes">
+                {ticket.pastFixes.map(f => <li key={f.reference}><p className="past-fix">{f.fix}</p>
+                  <p className="hint">{f.reference}, {new Date(f.resolvedAt).toLocaleDateString(undefined, { day: "numeric", month: "long" })}</p></li>)}
+              </ul>
+            </section> : null}
+            {ticket.resolution ? <section className="fixed-it"><h3 className="hlabel">What fixed it</h3><p>{ticket.resolution}</p></section> : null}
+
             <Conversation ticketId={ticket.id} messages={ticket.messages} resolved={ticket.status === "resolved"} staff disabled={busy} requester={ticket.requester} status={ticket.status} unassigned={!ticket.assigneeId}
               onSend={(body, wait, images) => act(() => api.sendTicketMessage(ticket.id, body, wait, images), wait ? "Sent. Waiting for requester." : "Message sent.")} />
             <button className="btn" disabled={busy} onClick={() => void Promise.all([load(), onChanged()])}>Refresh conversation</button>
@@ -240,15 +250,16 @@ export function TicketPanel({
               >Assign to me</button>}
               {ticket.status === "waiting" && ticket.assignee ? <button className="btn" disabled={busy}
                 onClick={() => act(() => api.updateTicket(ticket.id, { status: "assigned" }), "Work resumed")}>Resume work</button> : null}
-              <button
-                className="btn btn-primary" disabled={busy}
-                onClick={() => act(
-                  () => api.updateTicket(ticket.id, { status: "resolved" }),
-                  "Marked resolved")}
-              >
-                Mark resolved
-              </button>
               </> : <p role="status">Resolved</p>}
+              {ticket.status !== "resolved" || !ticket.resolution ? <div className="field">
+                <label className="label" htmlFor="fix">What fixed it? (optional)</label>
+                <textarea id="fix" rows={3} maxLength={1000} disabled={busy} value={fixDraft} onChange={(e) => setFixDraft(e.target.value)} aria-describedby="fix-hint" />
+                <p className="hint" id="fix-hint">{ticket.requester.split(" ")[0]} will see this. So will IT, the next time this comes up.</p>
+              </div> : null}
+              {ticket.status !== "resolved" ? <button className="btn btn-primary" disabled={busy}
+                onClick={() => void act(() => api.resolveTicket(ticket.id, fixDraft), "Marked resolved")}>Mark resolved</button>
+                : !ticket.resolution ? <button className="btn" disabled={busy || !fixDraft.trim()}
+                  onClick={() => void act(() => api.resolveTicket(ticket.id, fixDraft), "Saved")}>Save what fixed it</button> : null}
               <button
                 className="btn btn-plain" disabled={busy || ticket.pathSaved}
                 onClick={() => act(() => api.saveRoute(ticket.id), "Saved to Path Library")}

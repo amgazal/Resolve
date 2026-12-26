@@ -329,4 +329,33 @@ describe.sequential("requester metadata corrections", () => {
     await mockApi.abandonSession(session.id);
     await expect(mockApi.updateSessionDetails(session.id, details)).rejects.toThrow(/no longer active/);
   });
+
+  it("shows a written fix to the requester and to the next technician", async () => {
+    await signIn("maya@northgate.test");
+    const wifi = (await mockApi.getCatalog()).categories.find(c => c.slug === "wifi")!;
+    const report = async () => {
+      let s = await mockApi.startSession({ categoryId: wifi.id, description: "", device: "Laptop", operatingSystem: "macOS" });
+      while (s.node) s = await mockApi.answer(s.id, s.node.options[0]!.id);
+      for (const step of s.diagnosis!.steps) s = await mockApi.recordAttempt(s.id, step.id, "failed");
+      return mockApi.escalate(s.id, "");
+    };
+    const first = await report(), second = await report();
+    await signIn("jordan@northgate.test");
+    await mockApi.resolveTicket(first.id, "  Replaced the cable.  ");
+    expect((await mockApi.getTicket(second.id)).pastFixes[0]).toMatchObject({ reference: first.reference, fix: "Replaced the cable." });
+    await expect(mockApi.resolveTicket(second.id, "x".repeat(1001))).rejects.toThrow(/1,000/);
+    await signIn("maya@northgate.test");
+    expect((await mockApi.getMyTicket(first.id)).resolution).toBe("Replaced the cable.");
+    await expect(mockApi.resolveTicket(second.id, "")).rejects.toThrow(/technician/i);
+  });
+
+  it("counts each step only for the people who reached it", async () => {
+    await signIn("jordan@northgate.test");
+    const works = await mockApi.getWhatWorks();
+    for (const d of works.diagnoses) {
+      expect(d.steps.reduce((sum, s) => sum + s.fixed, 0)).toBe(d.solved);
+      d.steps.forEach((s, i) => { expect(s.fixed).toBeLessThanOrEqual(s.tried); if (i) expect(s.tried).toBeLessThanOrEqual(d.steps[i - 1]!.tried); });
+    }
+    expect(works.solved).toBe(works.diagnoses.reduce((sum, d) => sum + d.solved, 0));
+  });
 });

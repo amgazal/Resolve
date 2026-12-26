@@ -46,6 +46,8 @@ supabase/migrations/20260930000100_requester_refinement.sql
 supabase/migrations/20261210000100_relay_notifications.sql
 supabase/migrations/20261210000200_restore_staff_queue.sql
 supabase/migrations/20261211000100_relay_service_roles.sql
+supabase/migrations/20261225000100_follow_up.sql
+supabase/migrations/20261226000100_what_fixed_it.sql
 ```
 
 For a new database, choose either the SQL editor sequence above or the CLI migration below. They contain the same schema, policies, and functions; do not apply both to the same database.

@@ -12,7 +12,7 @@ const demoImages = new Map<string, { attachment: TicketAttachment; ticketId: str
 import type {
   Api, AssignableStaff, AttemptOutcome, Catalog, Diagnosis, DiagnosisSummary, EditableNode,
   EditableOption, EditableTree, Fact, Priority, Profile, Question, QueueStats,
-  PeopleApi, Person, SavedRoute, SessionState, Step, TicketDetail, TicketRow, TicketStatus, TrailNode, TicketMessage, RequesterTicket, AdminAuditEvent,
+  PeopleApi, Person, SavedRoute, SessionState, Step, TicketDetail, TicketRow, TicketStatus, TrailNode, TicketMessage, RequesterTicket, AdminAuditEvent, WhatWorks,
 } from "@/types";
 import { validateMockTree } from "./treeValidation";
 import { CATEGORIES, DEVICES, SYSTEMS } from "@/data/categories";
@@ -26,7 +26,7 @@ interface MOption { id: string; nodeId: string; label: string; factValue: string
 interface MTree { id: string; categoryId: string; version: number; status: "draft" | "published" | "archived"; rootLabel: string; rootNodeId: string | null }
 interface MDiagnosis { id: string; key: string; title: string; shortLabel: string; nodeLabel: string; priority: Priority; stepIds: string[] }
 interface MSession { id: string; userId: string; categoryId: string; treeId: string; description: string; device: string | null; operatingSystem: string | null; currentNodeId: string | null; diagnosisId: string | null; status: SessionState["status"]; answers: { nodeId: string; optionId: string }[]; attempts: { stepId: string; outcome: AttemptOutcome }[] }
-interface MTicket { id: string; sessionId: string; reference: string; requesterId: string; requester: string; assignee: string | null; assigneeId: string | null; categoryId: string; categoryLabel: string; categoryShort: string; diagnosisId: string | null; diagnosisLabel: string | null; subject: string; userNote: string; priority: Priority; status: TicketStatus; createdAt: string; resolvedAt?: string; messages: TicketMessage[]; notes: { author: string; body: string; createdAt: string }[] }
+interface MTicket { id: string; sessionId: string; reference: string; requesterId: string; requester: string; assignee: string | null; assigneeId: string | null; categoryId: string; categoryLabel: string; categoryShort: string; diagnosisId: string | null; diagnosisLabel: string | null; subject: string; userNote: string; priority: Priority; status: TicketStatus; createdAt: string; resolvedAt?: string; resolution?: string; messages: TicketMessage[]; notes: { author: string; body: string; createdAt: string }[] }
 
 let seq = 1;
 const uid = (p: string) => `${p}_${seq++}`;
@@ -206,7 +206,7 @@ const nodeInDraft = (treeId: string, nodeId: string) => {
 function replay(args: {
   who: Profile; slug: string; device: string; os: string; description: string;
   answers: string[]; attempted: number; note: string; status?: TicketStatus;
-  assignee?: string; minutes: number;
+  assignee?: string; minutes: number; fix?: string; took?: number;
 }) {
   const cat = Object.values(categories).find((c) => c.slug === args.slug)!;
   const tree = publishedTree(cat.id)!;
@@ -236,6 +236,7 @@ function replay(args: {
     diagnosisId: d.id, diagnosisLabel: d.shortLabel, subject: d.title.replace(/\.$/, ""),
     userNote: args.note, priority: d.priority, status: args.status ?? "new",
     createdAt: new Date(Date.now() - args.minutes * 60000).toISOString(), notes: [], messages: [],
+    ...(args.fix ? { resolution: args.fix, resolvedAt: new Date(Date.now() - (args.minutes - args.took!) * 60000).toISOString() } : {}),
   });
 }
 
@@ -279,6 +280,26 @@ replay({ who: { id: "u_tom", fullName: "Tom Bergström", email: "tom@northgate.t
   description: "My keyboard stopped being recognised after the weekend.",
   answers: ["Yes", "An accessory isn't detected"], attempted: 2,
   note: "It works fine on my colleague's machine.", status: "needs_review" });
+
+const DAY = 24 * 60;
+replay({ who: { id: "u_omar", fullName: "Omar Nasser", email: "omar@northgate.test", role: "end_user" },
+  slug: "wifi", device: "Laptop", os: "Windows", minutes: 12 * DAY, took: 95,
+  description: "Connected, but no website opens.",
+  answers: ["Yes", "Yes", "All of them", "Nothing changed"], attempted: 3, note: "Third floor.",
+  status: "resolved", assignee: "Jordan Ellis",
+  fix: "The third-floor access point had stopped handing out addresses. Restarted it, and laptops reconnected within a minute." });
+
+replay({ who: { id: "u_grace", fullName: "Grace Lindqvist", email: "grace@northgate.test", role: "end_user" },
+  slug: "login", device: "Phone", os: "Android", minutes: 19 * DAY, took: 40,
+  description: "My sign-in code is always wrong.",
+  answers: ["The verification code won't work"], attempted: 2, note: "New phone.",
+  status: "resolved", assignee: "Sam Adeyemi",
+  fix: "Removed the old phone from the account and set up the code again on the new one." });
+
+/** Made-up history for the demo: how many people each step helped, then how many went to IT. */
+const HISTORY: Record<string, [number[], number]> = {
+  dns: [[9, 6, 1], 5], mfa: [[7, 3], 6], stuck: [[8, 4], 3], install: [[3, 5], 4], locked: [[2, 1], 9],
+};
 
 const rowOf = (t: MTicket): TicketRow => ({
   id: t.id, reference: t.reference, requester: t.requester, assignee: t.assignee, assigneeId: t.assigneeId,
@@ -444,7 +465,7 @@ export const mockApi: Api = {
   },
   async getMyTicket(id) {
     const t = tickets.find(t => t.id === id && t.requesterId === me().id) ?? fail("Request not found");
-    return wait({ ...requesterRow(t), description: sessions[t.sessionId]?.description ?? "", messages: t.messages.map(m => ({ ...m })) });
+    return wait({ ...requesterRow(t), resolution: t.resolution ?? null, description: sessions[t.sessionId]?.description ?? "", messages: t.messages.map(m => ({ ...m })) });
   },
   async sendTicketMessage(ticketId, body, waitForReply = false, images = []) {
     const user = me();
@@ -496,6 +517,10 @@ export const mockApi: Api = {
       userNote: t!.userNote, facts: s.facts, attempts: s.attempts,
       path: s.path.map((n) => ({ ...n, state: "known" as const })),
       notes: t!.notes, messages: [...t.messages], pathSaved: await mockApi.isRouteSaved(t.id),
+      resolution: t.resolution ?? null,
+      pastFixes: tickets.filter((o) => o !== t && o.diagnosisId === t.diagnosisId && o.status === "resolved" && o.resolution)
+        .sort((a, b) => b.resolvedAt!.localeCompare(a.resolvedAt!)).slice(0, 3)
+        .map((o) => ({ reference: o.reference, fix: o.resolution!, resolvedAt: o.resolvedAt! })),
     });
   },
 
@@ -543,6 +568,14 @@ export const mockApi: Api = {
     return wait(undefined);
   },
 
+  async resolveTicket(id, fix) {
+    staff();
+    const clean = cleanText(fix, 1000);
+    const t = tickets.find((x) => x.id === id) ?? fail("Ticket not found");
+    if (t.status !== "resolved") await mockApi.updateTicket(id, { status: "resolved" });
+    if (clean) t.resolution = clean;
+  },
+
   async addNote(ticketId, body) {
     const who = staff();
     const cleanBody = body.trim();
@@ -558,9 +591,27 @@ export const mockApi: Api = {
     return wait({
       open: tickets.filter((t) => t.status !== "resolved").length,
       needsReview: tickets.filter((t) => t.status === "needs_review").length,
-      resolvedToday: 22 + tickets.filter((t) => t.status === "resolved").length,
+      resolvedToday: 22 + tickets.filter((t) => t.status === "resolved" && t.resolvedAt! >= demoStarted).length,
       avgResolutionMinutes: 18,
     });
+  },
+
+  async getWhatWorks(): Promise<WhatWorks> {
+    staff();
+    const rows = Object.values(diagnoses).map((d) => {
+      const [helped, sent] = HISTORY[d.key] ?? [[], 0];
+      const live = Object.values(sessions).filter((s) => s.diagnosisId === d.id);
+      const solvedBefore = helped.reduce((a, b) => a + b, 0);
+      // Steps are tried in order, so whoever an earlier step didn't help went on to the next.
+      const perStep = d.stepIds.map((id, i) => {
+        const outcomes = live.filter((s) => s.status === "resolved" || s.status === "escalated").flatMap((s) => s.attempts).filter((a) => a.stepId === id);
+        const before = helped.length ? sent + helped.slice(i).reduce((a, b) => a + b, 0) : 0;
+        return { title: steps[id]!.title, tried: before + outcomes.filter((a) => a.outcome !== "skipped").length, fixed: (helped[i] ?? 0) + outcomes.filter((a) => a.outcome === "fixed").length };
+      });
+      return { id: d.id, label: d.shortLabel, solved: solvedBefore + live.filter((s) => s.status === "resolved").length, sent: sent + live.filter((s) => s.status === "escalated").length, steps: perStep };
+    }).filter((d) => d.solved + d.sent).sort((a, b) => b.sent - a.sent || b.solved - a.solved || a.label.localeCompare(b.label));
+    const total = (key: "solved" | "sent") => rows.reduce((sum, d) => sum + d[key], 0);
+    return wait({ days: 90, solved: total("solved"), sent: total("sent"), unknown: 11 + Object.values(sessions).filter((s) => s.status === "abandoned" && s.diagnosisId).length, diagnoses: rows });
   },
 
   async getRoutes() { staff(); return wait(routes); },

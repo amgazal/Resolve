@@ -147,6 +147,8 @@ export interface RequesterTicket {
 export interface RequesterTicketDetail extends RequesterTicket {
   description: string;
   messages: TicketMessage[];
+  /** What IT did, once it's resolved and they wrote it down. */
+  resolution: string | null;
 }
 
 export interface TicketDetail extends TicketRow {
@@ -160,6 +162,24 @@ export interface TicketDetail extends TicketRow {
   path: TrailNode[];
   notes: TicketNote[];
   pathSaved: boolean;
+  resolution: string | null;
+  /** What worked the last few times this diagnosis came up, newest first. */
+  pastFixes: PastFix[];
+}
+
+export interface PastFix { reference: string; fix: string; resolvedAt: string }
+
+/** How often people fix each problem themselves, and which steps do it. */
+export interface WhatWorks {
+  days: number;
+  solved: number;
+  sent: number;
+  /** Left after a diagnosis without saying whether it worked. */
+  unknown: number;
+  diagnoses: {
+    id: string; label: string; solved: number; sent: number;
+    steps: { title: string; tried: number; fixed: number }[];
+  }[];
 }
 
 export interface QueueStats {
@@ -290,8 +310,11 @@ export interface Api {
     id: string,
     patch: { status?: TicketStatus; priority?: Priority; assignToMe?: boolean }
   ): Promise<void>;
+  /** Resolves a ticket. The fix is shown to the requester, and to IT next time. */
+  resolveTicket(id: string, fix: string): Promise<void>;
   addNote(ticketId: string, body: string): Promise<void>;
   getStats(): Promise<QueueStats>;
+  getWhatWorks(): Promise<WhatWorks>;
   getRoutes(): Promise<SavedRoute[]>;
   saveRoute(ticketId: string): Promise<SavedRoute>;
 

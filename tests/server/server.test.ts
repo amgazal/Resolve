@@ -147,6 +147,33 @@ test("an unattended ticket is raised once; one someone picked up is left alone",
   assert.equal(JSON.stringify(await maya.call("getMyTicket", waiting.id)).includes("Nobody has picked"), false);
 });
 
+test("a fix is written down once, then shown to the requester and the next technician", async () => {
+  const before = await jordan.call("getWhatWorks");
+  const first = await report(maya, ""), second = await report(maya, "");
+  assert.deepEqual([(await jordan.call("getTicket", second.id)).pastFixes, (await maya.call("getMyTicket", first.id)).resolution], [[], null]);
+  await assert.rejects(jordan.call("resolveTicket", first.id, "x".repeat(1001)), { status: 400 });
+  await assert.rejects(maya.call("resolveTicket", first.id, "Mine now"), { status: 403 });
+  await jordan.call("resolveTicket", first.id, "  ");
+  assert.equal((await jordan.call("getTicket", first.id)).resolution, null);
+  await jordan.call("resolveTicket", first.id, " Restarted the access point. "); // Remembered after resolving.
+  assert.equal((await maya.call("getMyTicket", first.id)).resolution, "Restarted the access point.");
+  const { pastFixes, resolution } = await jordan.call("getTicket", second.id);
+  assert.deepEqual([resolution, pastFixes.map((f: any) => [f.reference, f.fix])], [null, [[first.reference, "Restarted the access point."]]]);
+  // Someone who fixes it at the second step counts for that step, not for the first.
+  const { categories } = await maya.call("getCatalog");
+  let s = await maya.call("startSession", { categoryId: categories.find((c: any) => c.slug === "wifi").id, description: "", device: "Laptop", operatingSystem: "macOS" });
+  while (s.node) s = await maya.call("answer", s.id, s.node.options[0].id);
+  s = await maya.call("recordAttempt", s.id, s.diagnosis.steps[0].id, "failed");
+  await maya.call("recordAttempt", s.id, s.diagnosis.steps[1].id, "fixed");
+  const after = await jordan.call("getWhatWorks");
+  assert.deepEqual([after.solved - before.solved, after.sent - before.sent], [1, 2]);
+  const row = after.diagnoses.find((d: any) => d.label === s.diagnosis.shortLabel);
+  assert.deepEqual(row.steps.map((x: any) => x.fixed).slice(0, 2), [0, 1]);
+  assert.equal(row.steps[0].tried, row.solved + row.sent);
+  assert.equal(JSON.stringify(after).includes("Maya"), false);
+  await assert.rejects(maya.call("getWhatWorks"), { status: 403 });
+});
+
 test("PostgreSQL refuses what a role may not do", async () => {
   const [ticket] = await jordan.call("getTickets");
   const eve = new Browser();

@@ -1,4 +1,4 @@
-import type { Api, PeopleApi, SessionState, TicketAttachment } from "../src/types";
+import type { Api, PeopleApi, SessionState, TicketAttachment, TicketDetail } from "../src/types";
 import { Problem } from "./accounts";
 import type { Tx } from "./database";
 
@@ -70,18 +70,21 @@ export const operations: Operations = {
       facts: session.facts, attempts: session.attempts, path: session.path.map((n) => ({ ...n, state: "known" as const })),
       notes: notes.map((n) => ({ author: n.full_name ?? "System", body: n.body, createdAt: iso(n.created_at)! })),
       pathSaved: await rpc<boolean>(tx, "ticket_path_saved", { p_ticket_id: id }),
+      ...await rpc<Pick<TicketDetail, "resolution" | "pastFixes">>(tx, "get_ticket_fixes", { p_ticket_id: id }),
     };
   },
   getAssignableStaff: (tx) => rpc(tx, "get_assignable_staff"),
   assignTicket: (tx, id, person) => rpc(tx, "assign_ticket", { p_ticket_id: id, p_assignee_id: person }),
   isRouteSaved: (tx, id) => rpc(tx, "ticket_path_saved", { p_ticket_id: id }),
   updateTicket: (tx, id, patch) => rpc(tx, "update_ticket", { p_ticket_id: id, p_status: patch.status ?? null, p_priority: patch.priority ?? null, p_assign_to_me: patch.assignToMe ?? false }),
+  resolveTicket: (tx, id, fix) => rpc(tx, "resolve_ticket", { p_ticket_id: id, p_resolution: fix }),
   async addNote(tx, id, body) {
     if (!body.trim()) throw new Problem(400, "Write a note before adding it");
     if (body.trim().length > 2000) throw new Problem(400, "Internal notes are limited to 2,000 characters");
     await rpc(tx, "add_ticket_note", { p_ticket_id: id, p_body: body.trim() });
   },
   getStats: (tx) => rpc(tx, "queue_stats"),
+  getWhatWorks: (tx) => rpc(tx, "what_works"),
   getRoutes: (tx) => rpc(tx, "get_path_library"),
   saveRoute: (tx, id) => rpc(tx, "save_route", { p_ticket_id: id }),
 

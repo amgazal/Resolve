@@ -19,8 +19,10 @@ I work at a campus IT desk. The same thing kept happening there: help started sl
 **For the technician**
 
 - Every ticket arrives with the answers given, the fixes tried and the device details.
+- What fixed the same problem last time is already on the ticket. Technicians write one line when they resolve something, and the requester reads it too.
 - When three or more people get the same result within three hours, the desk groups them, so one update reaches everyone.
 - Search, filters, private notes, and a conversation the requester can see.
+- **What works** counts how many people fixed each problem without IT, and at which step. A step that never helps is worth rewriting.
 
 **For the administrator**
 

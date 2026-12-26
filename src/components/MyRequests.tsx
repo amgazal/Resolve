@@ -63,6 +63,7 @@ export function MyRequests({ initialSelected = null, pendingImages }: { initialS
     </div><div className="cardlet request-detail">
       {detail ? <><h2 className="col-title" ref={detailHeading} tabIndex={-1}>{detail.reference}</h2><p className="label">{requesterStatus[detail.status]}</p>
         <p className="said">{detail.description || "No additional description provided."}</p>
+        {detail.resolution ? <section className="fixed-it"><h3 className="hlabel">What fixed it</h3><p>{detail.resolution}</p></section> : null}
         {pendingImages?.ticketId === detail.id ? <section className="reply-callout" aria-label="Retry supporting images">
           <h3 className="hlabel">Your request is with IT. Retry your images here.</h3>
           <ImageDraft draft={pendingImages.draft} disabled={sending} previewsOnly />
